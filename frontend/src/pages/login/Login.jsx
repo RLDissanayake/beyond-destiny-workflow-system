@@ -101,7 +101,6 @@ export default function Login() {
         <p className="mt-[30px] text-center text-xs font-['Crimson Text'] font-bold">Have an issue? Contact Admin.</p>
       </div>
 
-      {/* Right side: photo */}
       <div className="sticky top-0 h-screen w-1/2 overflow-hidden max-[800px]:hidden">
         <img src={photo} alt="Login" className="block h-full w-full object-cover object-center" />
       </div>
