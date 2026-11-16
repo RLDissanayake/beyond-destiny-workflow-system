@@ -1,4 +1,4 @@
-const authroizeRoles = (...allowedRole) => {
+const authroizeRoles = (...allowedRoles) => {
     return (req,res,next) => {
         if(!allowedRoles.includes(req,User.role)){
             return res.status(403).json({
@@ -9,4 +9,4 @@ const authroizeRoles = (...allowedRole) => {
 
 };
 
-export default authorizeRoles;
+export default authroizeRoles;
