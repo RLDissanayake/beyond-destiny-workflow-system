@@ -5,7 +5,7 @@ import photo from '../../assets/login-photo.jpg'
 
 const roles = [
   { id: 'owner', label: 'Owner', icon: <FaUserCircle className="text-xl"/> },
-  { id: 'employee', label: 'Employee', icon: <FaIdBadge className="text-xl" /> },
+  { id: 'staff', label: 'Staff', icon: <FaIdBadge className="text-xl" /> },
   { id: 'manager', label: 'Manager', icon: <FaUserCog className="text-xl" /> },
   { id: 'admin', label: 'Admin', icon: <FaUserShield className="text-xl"/> },
 ]
