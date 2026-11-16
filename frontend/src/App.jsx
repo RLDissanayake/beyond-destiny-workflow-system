@@ -6,7 +6,7 @@ import ComingSoon from './components/ComingSoon'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 import ManagerDashboard from './pages/manager/ManagerDashboard'
 import Clients from './pages/manager/Clients'
-import EmployeeDashboard from './pages/employee/EmployeeDashboard'
+import EmployeeDashboard from './pages/staff/StaffDashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 
 export default function App() {
