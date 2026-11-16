@@ -6,7 +6,7 @@ import ComingSoon from './components/ComingSoon'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 import ManagerDashboard from './pages/manager/ManagerDashboard'
 import Clients from './pages/manager/Clients'
-import EmployeeDashboard from './pages/staff/StaffDashboard'
+import StaffDashboard from './pages/staff/StaffDashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 
 export default function App() {
@@ -26,8 +26,8 @@ export default function App() {
         <Route path="*" element={<ComingSoon />} />
       </Route>
 
-      <Route path="/employee" element={<DashboardLayout role="employee" />}>
-        <Route index element={<EmployeeDashboard />} />
+      <Route path="/staff" element={<DashboardLayout role="staff" />}>
+        <Route index element={<StaffDashboard />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>
 

@@ -71,7 +71,7 @@ const managerNav = [
 ]
 
 
-const employeeNav = [
+const staffNav = [
   {
     heading: 'Overview',
     items: [
@@ -125,7 +125,7 @@ const adminNav = [
 export const navByRole = {
   owner: { sections: ownerNav, separateLogout: true },
   manager: { sections: managerNav, separateLogout: false },
-  employee: { sections: employeeNav, separateLogout: true },
+  staff: { sections: staffNav, separateLogout: true },
   admin: { sections: adminNav, separateLogout: false },
 }
 
