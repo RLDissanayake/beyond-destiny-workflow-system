@@ -17,13 +17,38 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  const handleLogin = (e) => {
-    e.preventDefault()
-    if (!role) return setError('Please select your user type.')
-    if (!email || !password) return setError('Please fill in all fields.')
-    setError('')
-    navigate(`/${role}`)
+ const handleLogin = async (e) => {
+  e.preventDefault()
+
+  if (!role) return setError('Please select your user type.')
+  if (!email || !password) return setError('Please fill in all fields.')
+
+  setError('')
+
+  try {
+    const response = await fetch('http://localhost:3000/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: email,
+        password: password,
+      }),
+    })
+
+    const data = await response.json()
+
+    console.log(data)
+
+  } catch (error) {
+    console.error(error)
+    setError('Unable to connect to server.')
   }
+}
+
+    navigate(`/${role}`)
+  
 
   return (
     <div className="flex min-h-screen bg-[#D2D2D2] font-serif">
