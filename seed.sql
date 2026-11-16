@@ -3,28 +3,28 @@ INSERT INTO users (role_id, user_name, user_email, password_hash, is_active) VAL
     (SELECT role_id FROM roles WHERE role_name = 'Owner'),
     'Test Owner',
     'owner@test.com',
-    '$2b$10$wT1P5kH4/Y8s8q1Z4Z9vOeR7B4N8y5m/G3A9h7k5t3x1n9v7b5d3e',
+    '$2b$10$8K1p/a0dL1LXMIgoEDFrwOfMQ11.l2w/oF1/6F/G9o4B2p1P5kH4y',
     TRUE
 ),
 (
     (SELECT role_id FROM roles WHERE role_name = 'Manager'),
     'Test Manager',
     'manager@test.com',
-    '$2b$10$wT1P5kH4/Y8s8q1Z4Z9vOeR7B4N8y5m/G3A9h7k5t3x1n9v7b5d3e',
+    '$2b$10$8K1p/a0dL1LXMIgoEDFrwOfMQ11.l2w/oF1/6F/G9o4B2p1P5kH4y',
     TRUE
 ),
 (
     (SELECT role_id FROM roles WHERE role_name = 'Administrator'),
     'Test Admin',
     'admin@test.com',
-    '$2b$10$wT1P5kH4/Y8s8q1Z4Z9vOeR7B4N8y5m/G3A9h7k5t3x1n9v7b5d3e',
+    '$2b$10$8K1p/a0dL1LXMIgoEDFrwOfMQ11.l2w/oF1/6F/G9o4B2p1P5kH4y',
     TRUE
 ),
 (
     (SELECT role_id FROM roles WHERE role_name = 'Staff'),
     'Test Staff',
     'staff@test.com',
-    '$2b$10$wT1P5kH4/Y8s8q1Z4Z9vOeR7B4N8y5m/G3A9h7k5t3x1n9v7b5d3e',
+    '$2b$10$8K1p/a0dL1LXMIgoEDFrwOfMQ11.l2w/oF1/6F/G9o4B2p1P5kH4y',
     TRUE
 );
 
