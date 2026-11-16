@@ -24,14 +24,8 @@ The system manages post-wedding workflow activities including:
 - PostgreSQL
 
 ## UI Prototype
+Figma: https://www.figma.com/design/wxnrPyyW6NNnRuJ8B8jifQ/EER4189---Software-Design?node-id=590-105&t=5fvTmeemk6Evz2Ij-1
 
-Figma:
-PASTE_YOUR_FIGMA_LINK_HERE
-
-## Documentation
-
-Project proposal and SRS are available in the `docs/report` folder.
 
 ## Team
-
 Group 64
