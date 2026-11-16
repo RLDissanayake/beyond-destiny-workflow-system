@@ -17,7 +17,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
- const handleLogin = async (e) => {
+  const handleLogin = async (e) => {
   e.preventDefault()
 
   if (!role) return setError('Please select your user type.')

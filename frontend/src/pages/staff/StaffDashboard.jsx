@@ -1,3 +1,3 @@
-export default function EmployeeDashboard() {
-  return <h1>Employee Dashboard</h1>;
+export default function StaffDashboard() {
+  return <h1>Staff Dashboard</h1>;
 }
