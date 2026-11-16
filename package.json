@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "Database management and scripts for Beyond Destiny Post-Wedding Workflow System",
   "type": "module",
-  "main": "db.js",
+  "main": "database/db.js",
   "scripts": {
-    "test": "node db_test.js"
+    "test": "node database/db_test.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
