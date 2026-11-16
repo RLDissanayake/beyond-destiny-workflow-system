@@ -44,16 +44,33 @@ app.post ("/api/auth/login", async (req,res)=> {
     }
     
     try{
-        const result = await pool.query (
-            "SELECT * FROM users WHERE user_email = $1",
-            [email]
-        );
+
+        const result = await pool.query(
+    `SELECT
+        u.user_id,
+        u.user_name,
+        u.user_email,
+        u.password_hash,
+        u.is_active,
+        r.role_name AS role
+     FROM users u
+     JOIN roles r ON u.role_id = r.role_id
+     WHERE u.user_email = $1`,
+    [email]
+);
+
+//console.log("Users found:", result.rows.length);
+//console.log("User:", result.rows[0]);
+
+        
         if (result.rows.length === 0 ) {
             return res.status(401).json({
                 message : "Invalid email or password"
 
             });
     }
+
+    
 
     const user = result.rows[0];
 
@@ -67,6 +84,8 @@ app.post ("/api/auth/login", async (req,res)=> {
       password,
       user.password_hash
     );
+
+    //console.log("Password match:", passwordMatch);
 
     if (!passwordMatch) {
       return res.status(401).json({
