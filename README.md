@@ -1,31 +1,14 @@
-# Beyond Destiny Workflow Management System
+# Beyond Destiny - Database & Workflow Management
 
-Web-Based Wedding Studio Workflow Management System developed for Beyond Destiny as part of the EER4189 Software Design in Group module.
+This repository contains the PostgreSQL database schema, seed data, connection modules, and query definitions for the **Beyond Destiny Wedding Studio Workflow Management System**.
 
-## Project Scope
+## Schema Hierarchy
+- **Users & Roles:** Unified authentication table supporting Owner, Manager, Administrator, and Staff.
+- **Staff:** Specialized job roles (`Filter`, `Selector`, `Editor`, `Retoucher`, `Album Designer`, `Full Video Editor`, `Trailer Editor`).
+- **Clients & Projects:** Supports bride and groom contact details and project identifiers (e.g., `PROJECT #18`).
+- **Tasks & Assignments:** Role-targeted task assignments, priorities, deadlines, and status histories.
 
-The system manages post-wedding workflow activities including:
-
-- Client and project management
-- Task assignment
-- Staff task tracking
-- Staff Client follow-ups
-- Package deliverables
-- Final delivery tracking
-- Role-based access control
-
-## Technology Stack
-
-- React
-- JavaScript
-- Tailwind CSS
-- Node.js
-- Express.js
-- PostgreSQL
-
-## UI Prototype
-Figma: https://www.figma.com/design/wxnrPyyW6NNnRuJ8B8jifQ/EER4189---Software-Design?node-id=590-105&t=5fvTmeemk6Evz2Ij-1
-
-
-## Team
-Group 64
+## Setup Instructions
+1. Run `npm install`
+2. Configure your Neon connection string in `.env`
+3. Run `npm test` to verify database connectivity
