@@ -1,0 +1,109 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FaUserCircle, FaIdBadge, FaUserCog, FaUserShield } from 'react-icons/fa'
+import photo from '../../assets/login-photo.jpg'
+
+const roles = [
+  { id: 'owner', label: 'Owner', icon: <FaUserCircle className="text-xl"/> },
+  { id: 'employee', label: 'Employee', icon: <FaIdBadge className="text-xl" /> },
+  { id: 'manager', label: 'Manager', icon: <FaUserCog className="text-xl" /> },
+  { id: 'admin', label: 'Admin', icon: <FaUserShield className="text-xl"/> },
+]
+
+export default function Login() {
+  const navigate = useNavigate()
+  const [role, setRole] = useState(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+
+  const handleLogin = (e) => {
+    e.preventDefault()
+    if (!role) return setError('Please select your user type.')
+    if (!email || !password) return setError('Please fill in all fields.')
+    setError('')
+    navigate(`/${role}`)
+  }
+
+  return (
+    <div className="flex min-h-screen bg-[#D2D2D2] font-serif">
+      <div className="flex w-1/2 flex-col justify-center px-15 py-10 max-[800px]:w-full">
+        <div className="mb-5 flex items-center gap-2.5">
+          <div className="grid h-9 w-9 place-items-center bg-black text-[#D2D2D2] text-3xl">★</div>
+          <div className="flex flex-col gap-0">
+            <h3 className="m-0 text-[20px] tracking-[5px] leading-none">BEYOND DESTINY</h3>
+            <span className="text-[15px] tracking-[2px] text-[#9A9A9A] leading-none">
+              Task Management Workplace
+            </span>
+          </div>
+        </div>
+
+        <h1 className="my-2.5 text-[32px] font-normal">Welcome Back!</h1>
+        <p className="mb-2.5 ml-5 mt-5 text-[10px] tracking-[5px]">SELECT USER TYPE</p>
+
+        <div className="mb-7.5 grid grid-cols-2 gap-4 px-5">
+          {roles.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setRole(r.id)}
+              className={`flex h-25 cursor-pointer items-center justify-center gap-2.5 rounded-lg border-2 tracking-[2px] shadow-[0_3px_6px_rgba(0,0,0,0.25)] transition
+                ${
+                  role === r.id
+                    ? 'border-[#3b3659] bg-[#8d88ad] text-black'
+                    : 'border-transparent bg-[#b9b6c6] text-[#222] hover:bg-[#ACABBA]'
+                }`}
+            >
+              {r.icon}
+              <span>{r.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleLogin} className="flex flex-col px-5">
+          <label className="mb-1.5 mt-3 font-sans text-xs">Email Address</label>
+          <input
+            type="email"
+            placeholder="Enter your email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-[42px] rounded-md border-2 border-transparent bg-white px-4 text-[13px] text-[#222] shadow-[0_2px_5px_rgba(0,0,0,0.2)] outline-none transition focus:border-[#3b3a63]/50"
+          />
+
+          <label className="mb-1.5 mt-3 font-sans text-xs">Password</label>
+          <input
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="h-[42px] rounded-md border-2 border-transparent bg-white px-4 text-[13px] text-[#222] shadow-[0_2px_5px_rgba(0,0,0,0.2)] outline-none transition focus:border-[#3b3a63]/50"
+          />
+
+          <div className="mt-4 flex items-center justify-between">
+            <label className="flex items-center gap-1.5 font-sans text-xs">
+              <input type="checkbox" /> Remember Me
+            </label>
+            <a href="#" className="text-[11px] text-[#222]">
+              Forgot Password?
+            </a>
+          </div>
+
+          {error && <p className="mt-2.5 font-sans text-xs text-[#b00020]">{error}</p>}
+
+          <button
+            type="submit"
+            className="mt-6 h-[38px] cursor-pointer rounded-md bg-[#A5A4B8] font-['Inter'] font-semibold text-white hover:bg-[#8d88ad]"
+          >
+            Login to Workplace
+          </button>
+        </form>
+
+        <p className="mt-[30px] text-center text-xs font-['Crimson Text'] font-bold">Have an issue? Contact Admin.</p>
+      </div>
+
+      <div className="sticky top-0 h-screen w-1/2 overflow-hidden max-[800px]:hidden">
+        <img src={photo} alt="Login" className="block h-full w-full object-cover object-center" />
+      </div>
+    </div>
+  )
+}
