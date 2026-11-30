@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
     MdPersonAddAlt1, MdSearch, MdPhone, MdMailOutline,
     MdChevronLeft, MdChevronRight,
@@ -9,9 +10,9 @@ const PAGE_SIZE = 5
 const COLS = 'grid-cols-[1.1fr_1.5fr_2fr_2.2fr_0.9fr]'
 
 export default function Clients() {
+    const navigate = useNavigate()
     const [query, setQuery] = useState('')
     const [page, setPage] = useState(1)
-    const [selectedId, setSelectedId] = useState(null)
 
     const [rows, setRows] = useState([])
     const [total, setTotal] = useState(0)
@@ -19,22 +20,22 @@ export default function Clients() {
     const [error, setError] = useState('')
 
     useEffect(() => {
-    let ignore = false
-    getClients({ search: query, page, limit: PAGE_SIZE })
+        let ignore = false
+        getClients({ search: query, page, limit: PAGE_SIZE })
         .then((data) => {
-        if (ignore) return
-        setRows(data.clients)
-        setTotal(data.total)
-        setError('')
-    })
-    .catch((err) => {
-        if (!ignore) setError(err.message)
-    })
-    .finally(() => {
-        if (!ignore) setLoading(false)
-    })
-    return () => {
-        ignore = true
+            if (ignore) return
+            setRows(data.clients)
+            setTotal(data.total)
+            setError('')
+        })
+        .catch((err) => {
+            if (!ignore) setError(err.message)
+        })
+        .finally(() => {
+            if (!ignore) setLoading(false)
+        })
+        return () => {
+            ignore = true
     }
 }, [query, page])
 
@@ -42,32 +43,32 @@ export default function Clients() {
     const start = (page - 1) * PAGE_SIZE
 
     const handleSearch = (e) => {
-    setQuery(e.target.value)
-    setPage(1)
+        setQuery(e.target.value)
+        setPage(1)
     }
 
     return (
-    <section className="rounded-md border-2 border-[#3B3A63]/30 bg-[#faf7f0] p-5">
-        <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#ece9e3] text-lg text-[#3B3A63]">
-        <MdPersonAddAlt1 />
-        </span>
-        <div className="mr-auto">
-        <h3 className="text-base font-bold text-[#3B3A63]">Select Client</h3>
-        <p className="max-w-xs text-[10px] leading-3 text-[#3B3A63]/70">
-            Search for an existing client or create a new client if they are not in the system
-        </p>
-        </div>
+        <section className="rounded-md border-2 border-[#3B3A63]/30 bg-[#faf7f0] p-5">
+            <div className="flex flex-wrap items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#ece9e3] text-lg text-[#3B3A63]">
+            <MdPersonAddAlt1 />
+            </span>
+            <div className="mr-auto">
+                <h3 className="text-base font-bold text-[#3B3A63]">Select Client</h3>
+                <p className="max-w-xs text-[10px] leading-3 text-[#3B3A63]/70">
+                Search for an existing client or create a new client if they are not in the system
+                </p>
+            </div>
 
         <label className="flex h-8 w-56 items-center gap-2 rounded-md border border-[#3B3A63]/50 bg-white px-3">
-        <MdSearch className="text-[#3B3A63]/60" />
-        <input
+            <MdSearch className="text-[#3B3A63]/60" />
+            <input
             type="text"
             value={query}
             onChange={handleSearch}
             placeholder="Search Bar"
             className="w-full bg-transparent text-xs text-[#3B3A63] outline-none placeholder:text-[#3B3A63]/50"
-        />
+            />
         </label>
 
         <button className="h-8 cursor-pointer rounded-md bg-[#3B3A63] px-4 text-xs font-semibold text-white hover:bg-[#2f2d52]">
@@ -78,37 +79,33 @@ export default function Clients() {
         </button>
         </div>
 
-    <div className={`mt-5 grid ${COLS} rounded-md border border-[#3B3A63]/60 py-2 text-center text-[11px] font-bold text-[#3B3A63]`}>
-        <span>Client ID</span>
-        <span>Client Name</span>
-        <span>Contact</span>
-        <span>Package Type</span>
-        <span>VIEW</span>
-    </div>
+        <div className={`mt-5 grid ${COLS} rounded-md border border-[#3B3A63]/60 py-2 text-center text-[11px] font-bold text-[#3B3A63]`}>
+            <span>Client ID</span>
+            <span>Client Name</span>
+            <span>Contact</span>
+            <span>Package Type</span>
+            <span>VIEW</span>
+        </div>
 
-    <div className="mt-3 flex min-h-[380px] flex-col gap-3">
-        {loading && <p className="py-10 text-center text-sm text-[#3B3A63]/70">Loading clients…</p>}
-        {error && <p className="py-10 text-center text-sm text-[#b00020]">{error}</p>}
-        {!loading && !error && rows.length === 0 && (
-        <p className="py-10 text-center text-sm text-[#3B3A63]/70">No clients found.</p>
+        <div className="mt-3 flex min-h-[380px] flex-col gap-3">
+            {loading && <p className="py-10 text-center text-sm text-[#3B3A63]/70">Loading clients…</p>}
+            {error && <p className="py-10 text-center text-sm text-[#b00020]">{error}</p>}
+            {!loading && !error && rows.length === 0 && (
+                <p className="py-10 text-center text-sm text-[#3B3A63]/70">No clients found.</p>
         )}
 
-        {rows.map((c) => {
-            const selected = selectedId === c.id
-            return (
+        {rows.map((c) => (
             <div
-                key={c.id}
-                className={`grid ${COLS} items-center rounded-lg border border-[#3B3A63]/60 py-3 transition ${
-                selected ? 'bg-[#e6e4e0]' : 'bg-[#faf7f0] hover:bg-[#D9D9D9]/50'
-            }`}
+            key={c.id}
+            className={`grid ${COLS} items-center rounded-lg border border-[#3B3A63]/60 bg-[#faf7f0] py-3 transition hover:bg-[#D9D9D9]/50`}
             >
             <div className="flex items-center gap-3 border-r border-[#3B3A63]/30 px-3">
                 {c.photo ? (
-                    <img src={c.photo} alt={c.name} className="h-76 w-54 rounded object-cover" />
+                    <img src={c.photo} alt={c.name} className="h-14 w-11 rounded object-cover" />
                 ) : (
-                    <div className="grid h-20 w-20 place-items-center rounded bg-[#b9b6c6] text-lg font-bold text-[#3d3b66]">
+                <div className="grid h-14 w-11 place-items-center rounded bg-[#b9b6c6] text-lg font-bold text-[#3B3A63]">
                     {c.name.charAt(0)}
-                    </div>
+                </div>
                 )}
                 <span className="text-xs text-[#3B3A63]">{c.id}</span>
             </div>
@@ -129,23 +126,22 @@ export default function Clients() {
 
             <div className="flex justify-center px-3">
                 <button
-                    onClick={() => setSelectedId(c.id)}
-                    className="h-6 w-20 cursor-pointer rounded bg-[#3B3A63] text-[11px] font-semibold text-white hover:bg-[#2f2d52]"
+                onClick={() => navigate(c.id)}
+                className="h-6 w-20 cursor-pointer rounded bg-[#3B3A63] text-[11px] font-semibold text-white hover:bg-[#2f2d52]"
                 >
-                    {selected ? 'View' : 'Select'}
+                View
                 </button>
             </div>
             </div>
-        )
-        })}
+        ))}
         </div>
 
-    <div className="mt-4 flex items-center justify-between border-t border-[#3B3A63]/40 pt-3">
-        <span className="text-[10px] text-[#3B3A63]/70">
+        <div className="mt-4 flex items-center justify-between border-t border-[#3B3A63]/40 pt-3">
+            <span className="text-[10px] text-[#3B3A63]/70">
             {total === 0
             ? 'Showing 0 clients'
             : `Showing ${start + 1} - ${start + rows.length} of ${total} clients`}
-        </span>
+            </span>
 
         <div className="flex items-center gap-1.5">
             <button
@@ -161,18 +157,18 @@ export default function Clients() {
             key={n}
             onClick={() => setPage(n)}
             className={`grid h-6 w-6 cursor-pointer place-items-center rounded border border-[#3B3A63]/60 text-[11px] ${
-                page === n ? 'bg-[#c9c3e6] font-bold text-[#3B3A63]' : 'text-[#3B3A63] hover:bg-[#ece9e3]'
-            }`}
+                    page === n ? 'bg-[#c9c3e6] font-bold text-[#3B3A63]' : 'text-[#3B3A63] hover:bg-[#ece9e3]'
+                }`}
             >
-            {n}
+                {n}
             </button>
         ))}
 
-        <button
+            <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
             className="grid h-6 w-6 cursor-pointer place-items-center rounded border border-[#3B3A63]/60 text-[#3B3A63] disabled:cursor-not-allowed disabled:opacity-40"
-        >
+            >
             <MdChevronRight />
         </button>
         </div>
