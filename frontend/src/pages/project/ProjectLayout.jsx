@@ -55,7 +55,7 @@ function Sidebar({ notify }) {
 function TopHeader({ title, subtitle, notify }) {
   return <header className="flex min-h-[140px] flex-wrap bg-[#DFD9E3] text-[#3B3A63] md:flex-nowrap">
     <Link to="/projects" aria-label="Beyond Destiny Project home" className="flex min-h-[140px] w-full shrink-0 items-center justify-center border-b border-[#3B3A63] md:w-[300px] md:border-r md:border-b-0">
-      <span className="text-[28px] leading-[28px] font-light tracking-[0.04em]">BEYOND<br/>DESTINY</span>
+      <img src="/branding/beyond-destiny-logo.png" alt="Beyond Destiny" className="h-[64px] w-[160px] object-contain" />
     </Link>
     <div className="flex min-h-[140px] min-w-0 flex-1 items-center justify-between gap-4 border-b border-[#3B3A63]/50 px-6 sm:px-[55px] lg:px-[75px]">
       <div><h1 className="text-[24px] leading-[1.55] font-semibold">{title}</h1><p className="text-[clamp(16px,2vw,24px)] leading-[1.5] font-light">{subtitle}</p></div>
