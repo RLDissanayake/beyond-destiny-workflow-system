@@ -38,8 +38,15 @@ INSERT INTO staff (user_id, job_role, phone, is_active) VALUES
 );
 
 -- 3. Insert Sample Client (Bride & Groom)
-INSERT INTO clients (bride_full_name, groom_full_name, primary_contact, email, address) VALUES
-('Inami Perera', 'Dimuth Fernando', '+94712789870', 'inami@gmail.com', 'Havelock Residence, Colombo 05');
+INSERT INTO clients (
+    couple_name, phone, email, address, 
+    event_type, function_date, session, selected_package, location, additional_details
+) VALUES (
+    'Inami & Dimuth', '+94 77 123 4567', 'inamid@gmail.com', 
+    'Kalubowila, Dehiwala, Colombo 00500, Sri Lanka', 
+    'Wedding', '2026-06-12', 'Full Day', 'Gold Package', 'Colombo', 
+    'Outdoor photoshoot at garden before reception'
+);
 
 -- 4. Insert Sample Project (PROJECT #18)
 INSERT INTO projects (client_id, project_code, project_name, event_date, current_stage, deadline) VALUES

@@ -52,12 +52,17 @@ CREATE TABLE staff (
 -- 4. Clients Table
 CREATE TABLE clients (
     client_id SERIAL PRIMARY KEY,
-    bride_full_name VARCHAR(120) NOT NULL,
-    groom_full_name VARCHAR(120) NOT NULL,
-    primary_contact VARCHAR(25) NOT NULL,
-    email VARCHAR(120),
+    couple_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30),
+    email VARCHAR(100),
     address TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    event_type VARCHAR(50),
+    function_date DATE,
+    session VARCHAR(50),
+    selected_package VARCHAR(100),
+    location VARCHAR(150),
+    additional_details TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 5. Projects Table
