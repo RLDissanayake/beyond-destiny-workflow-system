@@ -3,12 +3,12 @@
 // services/taskService.js and pages/employee/TaskBoard.jsx (marked MOCK).
 // The names below are made up. The documents don't list real employees.
 
-export const MOCK_EMPLOYEES = [
-    { id: 'e1', name: 'Nimal Perera', employeeType: 'Retouching' },
-    { id: 'e2', name: 'Kasun Silva', employeeType: 'Retouching' },
-    { id: 'e3', name: 'Dilini Fernando', employeeType: 'Editing' },
-    { id: 'e4', name: 'Tharindu Jayasinghe', employeeType: 'Editing' },
-    { id: 'e5', name: 'Sanduni Wickrama', employeeType: 'Album Design' },
+export const MOCK_STAFF = [
+    { id: 'e1', name: 'Nimal Perera', staffType: 'Retouching' },
+    { id: 'e2', name: 'Kasun Silva', staffType: 'Retouching' },
+    { id: 'e3', name: 'Dilini Fernando', staffType: 'Editing' },
+    { id: 'e4', name: 'Tharindu Jayasinghe', staffType: 'Editing' },
+    { id: 'e5', name: 'Sanduni Wickrama', staffType: 'Album Design' },
 ]
 
 
