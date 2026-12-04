@@ -1,11 +1,8 @@
 import { useEffect,useState } from 'react'
-import { createPortal } from 'react-dom'
 import { getPackages } from '../../services/packageService'
 
 import {
     MdPersonOutline,
-    MdPhone,
-    MdMailOutline,
     MdCalendarToday,
     MdAccessTime,
     MdLocationOn,
@@ -28,7 +25,8 @@ export default function AddClientModal({
 
 
     const [form, setForm] = useState({
-        name: '',
+        groomName:'',
+        bridename: '',
         phone: '',
         email: '',
         eventType: '',
@@ -45,8 +43,6 @@ export default function AddClientModal({
     const [packages, setPackages] = useState([])
     const [loadingPackages, setLoadingPackages] = useState(true)
     const [packageError, setPackageError] = useState('')
-
-    // Retrieve available packages
 
 useEffect(() => {
     let ignore = false
@@ -120,9 +116,15 @@ const eventTypes = Array.from(
 
         if (saving) return
 
-        if (!form.name.trim()) {
-            setError('Client name is required.')
+        if (!form.groomName.trim()) {
+            setError("Groom's full name is required.")
             return
+        }
+
+
+        if (!form.brideName.trim()) {
+        setError("Bride's full name is required.")
+        return
         }
 
         if (!form.phone.trim()) {
@@ -136,16 +138,17 @@ const eventTypes = Array.from(
         try {
             await onSave({
                 ...form,
-                name: form.name.trim(),
+                groomName: form.groomName.trim(),
+                brideName: form.brideName.trim(),
+                name: `${form.groomName.trim()} & ${form.brideName.trim()}`,
                 phone: form.phone.trim(),
                 email: form.email.trim(),
                 venue: form.venue.trim(),
                 additionalDetails:
                     form.additionalDetails.trim(),
-
-                packageId: form.packageId
-                    ? Number(form.packageId)
-                    : null,
+                    packageId: form.packageId
+                        ? Number(form.packageId)
+                        : null,
             })
 
         } catch (err) {
@@ -158,7 +161,7 @@ const eventTypes = Array.from(
         }
     }
 
-    return createPortal(
+    return (
     <div
         className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4"
         onClick={handleClose}
@@ -237,82 +240,91 @@ const eventTypes = Array.from(
                         </div>
 
 
-                        <div className="space-y-5 px-6 py-5">
+                        <div className="grid grid-cols-1 gap-5 px-6 py-5 sm:grid-cols-2">
 
                             <div>
-
                                 <label
-                                    htmlFor="client-name"
+                                    htmlFor="groom-name"
                                     className={labelClass}
                                 >
-                                    <MdPersonOutline className="text-lg" />
-                                    Couple Name
+                                Groom's Full Name *
                                 </label>
 
                                 <input
-                                    id="client-name"
+                                    id="groom-name"
                                     type="text"
-                                    name="name"
-                                    value={form.name}
+                                    name="groomName"
+                                    value={form.groomName}
                                     onChange={handleChange}
-                                    placeholder="ex: Kasun & Nethmi"
+                                    placeholder="Enter groom's name"
                                     className={`${inputClass} shadow-sm`}
                                     required
                                 />
-
                             </div>
 
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-                                <div>
+                            <div>
+                                <label
+                                    htmlFor="bride-name"
+                                    className={labelClass}
+                                >
+                                Bride's Full Name *
+                                </label>
 
-                                    <label
-                                        htmlFor="client-phone"
-                                        className={labelClass}
-                                    >
-                                        <MdPhone className="text-lg" />
-                                        Contact Number
-                                    </label>
-
-                                    <input
-                                        id="client-phone"
-                                        type="tel"
-                                        name="phone"
-                                        value={form.phone}
-                                        onChange={handleChange}
-                                        placeholder="ex: 0771234567"
-                                        className={`${inputClass} shadow-sm`}
-                                        required
-                                    />
-
-                                </div>
-
-                                <div>
-
-                                    <label
-                                        htmlFor="client-email"
-                                        className={labelClass}
-                                    >
-                                        <MdMailOutline className="text-xl" />
-                                        Email Address
-                                    </label>
-
-                                    <input
-                                        id="client-email"
-                                        type="email"
-                                        name="email"
-                                        value={form.email}
-                                        onChange={handleChange}
-                                        placeholder="ex: kasun@gmail.com"
-                                        className={`${inputClass} shadow-sm`}
-                                        required
-                                    />
-
-                                </div>
-
+                                <input
+                                    id="bride-name"
+                                    type="text"
+                                    name="brideName"
+                                    value={form.brideName}
+                                    onChange={handleChange}
+                                    placeholder="Enter bride's name"
+                                    className={`${inputClass} shadow-sm`}
+                                    required
+                                />
                             </div>
 
+                            <div>
+                                <label
+                                    htmlFor="client-phone"
+                                    className={labelClass}
+                                >
+                                Contact Number *
+                            </label>
+
+                            <input
+                                id="client-phone"
+                                type="tel"
+                                name="phone"
+                                value={form.phone}
+                                onChange={handleChange}
+                                placeholder="0771234567"
+                                className={`${inputClass} shadow-sm`}
+                                required
+                            />
                         </div>
+
+                        <div>
+                            <label
+                                htmlFor="client-email"
+                                className={labelClass}
+                            >
+                            Email Address *
+                        </label>
+
+                        <input
+                            id="client-email"
+                            type="email"
+                            name="email"
+                            value={form.email}
+                            onChange={handleChange}
+                            placeholder="Enter email address"
+                            className={`${inputClass} shadow-sm`}
+                            required
+                        />
+                    </div>
+
+                </div>
+
 
                         <div className="flex items-center gap-3 bg-[#EAE5E7] px-5 py-4">
 
@@ -345,26 +357,26 @@ const eventTypes = Array.from(
                                     Event Type
                                 </label>
 
-<select
-    id="client-event"
-    name="eventType"
-    value={form.eventType}
-    onChange={handleChange}
-    className={inputClass}
->
-    <option value="">
-        Select Event Type
-    </option>
+                                <select
+                                    id="client-event"
+                                    name="eventType"
+                                    value={form.eventType}
+                                    onChange={handleChange}
+                                    className={inputClass}
+                                >
+                                <option value="">
+                                Select Event Type
+                                </option>
 
-    {eventTypes.map((type) => (
-        <option
-            key={type}
-            value={type}
-        >
-            {type}
-        </option>
-    ))}
-</select>
+                                {eventTypes.map((type) => (
+                                    <option
+                                    key={type}
+                                    value={type}
+                                    >
+                                    {type}
+                                    </option>
+                                ))}
+                            </select>
 
                             </div>
 
@@ -438,42 +450,42 @@ const eventTypes = Array.from(
                                 </label>
 
                                 <select
-    id="client-package"
-    name="packageId"
-    value={form.packageId}
-    onChange={handleChange}
-    disabled={
-        !form.eventType ||
-        loadingPackages ||
-        Boolean(packageError)
-    }
-    className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
->
-    <option value="">
-        {loadingPackages
-            ? 'Loading packages...'
-            : !form.eventType
-                ? 'Select Event Type First'
-                : availablePackages.length === 0
-                    ? 'No packages available'
-                    : 'Select Package'}
-    </option>
+                                    id="client-package"
+                                    name="packageId"
+                                    value={form.packageId}
+                                    onChange={handleChange}
+                                    disabled={
+                                        !form.eventType ||
+                                        loadingPackages ||
+                                        Boolean(packageError)
+                                    }
+                                    className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                                >
+                                <option value="">
+                                    {loadingPackages
+                                    ? 'Loading packages...'
+                                    : !form.eventType
+                                    ? 'Select Event Type First'
+                                    : availablePackages.length === 0
+                                    ? 'No packages available'
+                                    : 'Select Package'}
+                                </option>
 
-    {availablePackages.map((pkg) => (
-        <option
-            key={pkg.id}
-            value={pkg.id}
-        >
-            {pkg.categoryName} - {pkg.name}
-        </option>
-    ))}
-</select>
+                                {availablePackages.map((pkg) => (
+                                    <option
+                                        key={pkg.id}
+                                        value={pkg.id}
+                                    >
+                                    {pkg.categoryName} - {pkg.name}
+                                    </option>
+                                ))}
+                            </select>
 
-{packageError && (
-    <p className="mt-1 text-xs text-red-600">
-        {packageError}
-    </p>
-)}
+                            {packageError && (
+                                <p className="mt-1 text-xs text-red-600">
+                                {packageError}
+                                </p>
+                            )}
                             </div>
 
 
@@ -571,7 +583,6 @@ const eventTypes = Array.from(
 
             </div>
 
-        </div>,
-        document.body
+        </div>
     )
 }
