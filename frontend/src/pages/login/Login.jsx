@@ -18,15 +18,80 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
-  const handleLogin = (e) => {
-    e.preventDefault()
+  const handleLogin = async (e) => {
 
-    if (!role) return setError('Please select your user type.')
-    if (!email || !password) return setError('Please fill in all fields.')
+    e.preventDefault();
 
-    setError('')
-    navigate(`/${role}`)
-  }
+    if (!role) {
+        return setError("Please select your user type.");
+    }
+
+    if (!email || !password) {
+        return setError("Please fill in all fields.");
+    }
+
+    setError("");
+
+    try {
+
+        const response = await fetch(
+            "http://localhost:3000/api/auth/login",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            return setError(
+                data.message || "Invalid email or password."
+            );
+        }
+
+        const roleMap = {
+            Owner: "owner",
+            Manager: "manager",
+            Staff: "staff",
+            Administrator: "admin"
+        };
+
+        const actualRole = roleMap[data.user?.role];
+
+        if (!actualRole || !data.token) {
+            return setError("Invalid authentication response.");
+        }
+
+        if (actualRole !== role) {
+            return setError("Please select the correct user type.");
+        }
+
+        localStorage.setItem("token", data.token);
+
+        localStorage.setItem(
+            "user",
+            JSON.stringify(data.user)
+        );
+
+        navigate(`/${actualRole}`, {
+            replace: true
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        setError("Unable to connect to server.");
+
+    }
+};
 
   return (
     <div className="flex min-h-screen bg-[#D2D2D2] font-serif">

@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { navByRole, logoutIcon } from './navConfig'
+import { logout } from "../../services/authService";
 
 export default function Sidebar({ role }) {
   const navigate = useNavigate()
@@ -41,7 +42,12 @@ export default function Sidebar({ role }) {
         
         <div className={separateLogout ? 'py-2' : ''}>
           <button
-            onClick={() => navigate('/login')}
+            onClick={() => {
+              logout();
+              navigate("/login", { replace: true });
+            
+            }}
+            
             className="flex w-full cursor-pointer items-center gap-3 px-6 py-3 text-xs font-semibold tracking-wide hover:bg-white/10"
           >
             <span className="text-lg">{logoutIcon}</span>

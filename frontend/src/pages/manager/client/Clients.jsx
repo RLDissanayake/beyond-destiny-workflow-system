@@ -4,7 +4,7 @@ import {
     MdPersonAddAlt1, MdSearch, MdPhone, MdMailOutline,
     MdChevronLeft, MdChevronRight,
 } from 'react-icons/md'
-import { getClients } from '../../services/clientService'
+import { getClients } from "../../../services/clientService";
 
 const PAGE_SIZE = 5
 const COLS = 'grid-cols-[1.1fr_1.5fr_2fr_2.2fr_0.9fr]'

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { MdCalendarMonth, MdLock, MdPlayCircleOutline, MdAutorenew } from 'react-icons/md'
+
 import {
     getMyTasks,
     updateTaskStatus,
     getMockStaffId, // MOCK: remove later
     setMockStaffId, // MOCK: remove later
-} from '../../services/taskService'
-import { MOCK_STAFF } from '../../data/tasks' // MOCK: remove later
+} from '../../../services/taskService'
+
+import { MOCK_STAFF } from '../../../data/tasks' // MOCK: remove later
 
 const PRIORITY_STYLES = {
     High: 'bg-[#D34646]/20 text-[#D34646]',

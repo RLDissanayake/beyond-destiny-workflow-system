@@ -1,6 +1,7 @@
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import './staff-tailwind.css';
 import { FiGrid, FiCheckSquare, FiUser, FiLogOut, FiBell, FiChevronRight } from 'react-icons/fi';
+import { logout } from "../../../services/authService";
 
 const navigation = [
   { heading: 'OVERVIEW', links: [{ name: 'DASHBOARD', to: '/staff', icon: FiGrid, end: true }] },
@@ -36,7 +37,7 @@ export default function StaffLayout() {
                 <item.icon size={22} /><span>{item.name}</span>
               </NavLink>)}
             </section>)}
-            <button type="button" onClick={() => navigate('/login')} className="flex h-[55px] w-full items-center gap-6 px-10 text-[13px] font-semibold hover:bg-white/10"><FiLogOut size={22}/>Logout<FiChevronRight className="ml-auto"/></button>
+            <button type="button" onClick={() => {logout(); navigate("/login", { replace: true }); }} className="flex h-[55px] w-full items-center gap-6 px-10 text-[13px] font-semibold hover:bg-white/10"><FiLogOut size={22}/>Logout<FiChevronRight className="ml-auto"/></button>
           </nav>
         </aside>
         <main className="min-w-0 flex-1 px-5 py-9 md:px-8 lg:px-[48px] lg:py-[38px]"><Outlet /></main>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { getClientProfile, saveClientProfile } from "../../../services/clientService";
 
 import {
   MdDescription,
@@ -16,11 +17,6 @@ import {
   MdInfoOutline,
   MdCheckCircle,
 } from 'react-icons/md'
-
-import {
-  getClientProfile,
-  saveClientProfile,
-} from '../../services/clientService'
 
 const CARD =
   'rounded-md border border-[#8f86c9]/80 bg-[#fdfbf6] p-5 shadow-[0_3px_6px_rgba(0,0,0,0.15)]'
