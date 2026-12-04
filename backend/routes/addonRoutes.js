@@ -1,4 +1,3 @@
-
 import express from "express";
 import pool from "../db.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
@@ -15,9 +14,9 @@ router.get(
         try {
 
             const result = await pool.query(
-                `SELECT *
-                 FROM add_ons
-                 ORDER BY display_order ASC, add_on_id ASC`
+                `SELECT a.*, c.name AS category_name, c.is_active AS category_active
+                 FROM add_ons a JOIN package_categories c ON a.category_id = c.category_id
+                 ORDER BY a.display_order ASC, a.add_on_id ASC`
             );
 
             return res.status(200).json(result.rows);

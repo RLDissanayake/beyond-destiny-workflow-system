@@ -147,10 +147,6 @@ const handleDeleteAddOn = async () => {
     setLoading(true)
     setError('')
 
-    if (rows.length === 1 && page > 1) {
-        setPage((prev) => prev - 1)
-    }
-
     setRefreshKey((prev) => prev + 1)
 }
 
@@ -242,19 +238,19 @@ const handleDeleteAddOn = async () => {
                             } hover:bg-[#D9D9D9]/30`}
                         >
 
-                            {/* Row Number */}
+                            
 
                             <span className="text-[#3B3A63]/60">
                                 {start + index + 1}
                             </span>
 
-                            {/* Add-on Name */}
+                            
 
                             <span className="break-words pr-3">
                                 {addOn.name}
                             </span>
 
-                            {/* Description */}
+                            
 
                             <span
                                 title={addOn.description}
@@ -263,19 +259,19 @@ const handleDeleteAddOn = async () => {
                                 {addOn.description || '—'}
                             </span>
 
-                            {/* Price */}
+                            
 
                             <span className="text-center tabular-nums">
                                 {formatPrice(addOn)}
                             </span>
 
-                            {/* Display Order */}
+                            
 
                             <span className="whitespace-nowrap text-center">
                                 {addOn.displayOrder}
                             </span>
 
-                            {/* Active Status */}
+                            
 
                             <div className="flex justify-center">
 
@@ -293,7 +289,7 @@ const handleDeleteAddOn = async () => {
 
                             </div>
 
-                            {/* Action Buttons */}
+                            
 
                             <div className="flex items-center justify-center gap-3">
 
@@ -310,8 +306,8 @@ const handleDeleteAddOn = async () => {
                                 <button
                                     type="button"
                                     onClick={() => setDeletingAddOn(addOn)}
-                                    title="Delete add-on"
-                                    aria-label={`Delete ${addOn.name}`}
+                                    title="Deactivate add-on"
+                                    aria-label={`Deactivate ${addOn.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
                                     <MdDeleteOutline />
@@ -323,13 +319,13 @@ const handleDeleteAddOn = async () => {
 
                     ))}
 
-                    {/* Pagination */}
+                    
 
                     <div className="flex items-center justify-between bg-[#D9D7DA] px-4 py-3">
 
                         <div className="flex items-center gap-1.5">
 
-                            {/* Previous Page */}
+                            
 
                             <button
                                 type="button"
@@ -343,7 +339,7 @@ const handleDeleteAddOn = async () => {
                                 <MdChevronLeft />
                             </button>
 
-                            {/* Page Numbers */}
+                            
 
                             {Array.from(
                                 { length: totalPages },
@@ -368,7 +364,7 @@ const handleDeleteAddOn = async () => {
 
                             ))}
 
-                            {/* Next Page */}
+                            
 
                             <button
                                 type="button"
@@ -387,7 +383,7 @@ const handleDeleteAddOn = async () => {
 
                         </div>
 
-                        {/* Page Size */}
+                        
 
                         <div className="flex items-center gap-2">
 
@@ -414,7 +410,7 @@ const handleDeleteAddOn = async () => {
 
             </div>
 
-            {/* Add Add-on Modal */}
+            
 
 {showAddModal && (
     <AddOnModal
@@ -423,7 +419,7 @@ const handleDeleteAddOn = async () => {
     />
 )}
 
-{/* Edit Add-on Modal */}
+
 
 {editingAddOn && (
     <AddOnModal
@@ -433,11 +429,11 @@ const handleDeleteAddOn = async () => {
     />
 )}
 
-{/* Delete Add-on Modal */}
+
 
 {deletingAddOn && (
     <DeleteConfirmModal
-        title="Delete Add-on"
+        title="Deactivate Add-on"
         itemName={deletingAddOn.name}
         onClose={() => setDeletingAddOn(null)}
         onConfirm={handleDeleteAddOn}

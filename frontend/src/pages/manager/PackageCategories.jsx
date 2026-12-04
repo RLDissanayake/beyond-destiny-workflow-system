@@ -113,10 +113,6 @@ const handleDeleteCategory = async () => {
     setLoading(true)
     setError('')
 
-    if (rows.length === 1 && page > 1) {
-        setPage((prev) => prev - 1)
-    }
-
     setRefreshKey((prev) => prev + 1)
 }
 
@@ -246,8 +242,8 @@ const handleDeleteCategory = async () => {
                                 <button
                                     type="button"
                                     onClick={() => setDeletingCategory(category)}
-                                    title="Delete category"
-                                    aria-label={`Delete ${category.name}`}
+                                    title="Deactivate category"
+                                    aria-label={`Deactivate ${category.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
                                 <MdDeleteOutline />
@@ -346,7 +342,7 @@ const handleDeleteCategory = async () => {
 
             {deletingCategory && (
                 <DeleteConfirmModal
-                    title="Delete Package Type"
+                    title="Deactivate Package Type"
                     itemName={deletingCategory.name}
                     onClose={() => setDeletingCategory(null)}
                     onConfirm={handleDeleteCategory}

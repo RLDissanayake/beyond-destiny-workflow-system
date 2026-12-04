@@ -7,6 +7,7 @@ import { getAllTasks, getStaffList } from '../../services/taskService'
 const PREVIEW_COUNT = 4 
 
 const PRIORITY_STYLES = {
+    Urgent: 'bg-[#D34646]/30 text-[#b3261e]',
     High: 'bg-[#D34646]/20 text-[#D34646]',
     Medium: 'bg-[#555197]/20 text-[#555197]',
     Low: 'bg-[#75C9C9]/20 text-[#00C3D0]',
@@ -19,6 +20,7 @@ const COLUMNS = [
 ]
 
 function formatDate(iso) {
+    if (!iso) return 'Not available'
     return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
         day: 'numeric',
         month: 'long',
@@ -27,7 +29,7 @@ function formatDate(iso) {
 }
 
 function isOverdue(task) {
-    return task.status !== 'completed' && new Date(`${task.dueDate}T23:59:59`) < new Date()
+    return task.status !== 'completed' && Boolean(task.deadline) && new Date(task.deadline) < new Date()
 }
 
 function sortTasks(key, list) {
@@ -43,7 +45,7 @@ function Thumb({ photo, name }) {
     }
     return (
     <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#b9b6c6] text-sm font-bold text-[#3d3b66]">
-        {name.charAt(0)}
+        {(name || 'Project').charAt(0)}
     </div>
     )
 }
@@ -75,6 +77,7 @@ function TaskCard({ task, position, total }) {
             <Thumb photo={task.clientPhoto} name={task.projectName} />
             <div>
                 <p className="text-xs font-bold text-[#3d3b66]">{task.projectName}</p>
+                 <p className="text-[10px] text-[#6b6e86]">{task.assigneeName || 'Unassigned'}</p>
                 <p className="text-[10px] font-semibold text-[#8a8a99]">
                     Task {position} of {total}
                 </p>
@@ -87,7 +90,7 @@ function TaskCard({ task, position, total }) {
             }`}
         >
             <MdCalendarMonth className={`text-base ${overdue ? '' : 'text-[#7a7d96]'}`} />
-            {formatDate(done ? task.completedAt || task.dueDate : task.dueDate)}
+            {done && !task.completedAt ? 'Completion date unavailable' : formatDate(done ? task.completedAt : task.dueDate)}
             {overdue && ' · Overdue'}
         </p>
 
@@ -109,7 +112,7 @@ function TaskCard({ task, position, total }) {
         {task.status === 'not-started' && (
             <div className="mt-3 flex h-8 w-fit items-center gap-2 rounded-md bg-[#ddd3e8] px-3 text-xs font-bold text-[#5b3a9d]">
                 <MdPlayCircleOutline className="text-lg" />
-                Ready to start
+                Pending
             </div>
         )}
 
@@ -126,38 +129,49 @@ function TaskCard({ task, position, total }) {
 export default function ManagerTaskBoard() {
   const [tasks, setTasks] = useState([])
   const [staff, setStaff] = useState([])
-  const [assigneeId, setAssigneeId] = useState('') // '' means All Employees
+  const [assigneeId, setAssigneeId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [expanded, setExpanded] = useState({}) // which columns show everything
+  const [expanded, setExpanded] = useState({})
+  const [staffError, setStaffError] = useState('')
 
-  // The staff list for the dropdown, loaded once
   useEffect(() => {
+    let ignore = false
     getStaffList()
-      .then(setStaff)
-      .catch((err) => setError(err.message))
+      .then(data => { if (!ignore) setStaff(data) })
+      .catch(err => { if (!ignore) setStaffError(err.message) })
+    return () => { ignore = true }
   }, [])
 
   useEffect(() => {
     let ignore = false
-    getAllTasks({ assigneeId })
-      .then((data) => {
-        if (ignore) return
-        setTasks(data)
-        setError('')
-      })
-      .catch((err) => {
+    let busy = false
+    async function load() {
+      if (busy) return
+      busy = true
+      try {
+        const data = await getAllTasks({ assigneeId })
+        if (!ignore) { setTasks(data); setError('') }
+      } catch (err) {
         if (!ignore) setError(err.message)
-      })
-      .finally(() => {
+      } finally {
+        busy = false
         if (!ignore) setLoading(false)
-      })
+      }
+    }
+    load()
+    const timer = setInterval(load, 10000)
+    window.addEventListener('focus', load)
     return () => {
       ignore = true
+      clearInterval(timer)
+      window.removeEventListener('focus', load)
     }
   }, [assigneeId])
 
   const changeFilter = (value) => {
+    if (value === assigneeId) return
+    setTasks([])
     setLoading(true)
     setAssigneeId(value)
   }
@@ -193,7 +207,7 @@ export default function ManagerTaskBoard() {
         </button>
       </div>
 
-      {error && <p className="mb-3 text-sm text-[#b00020]">{error}</p>}
+      {(error || staffError) && <p className="mb-3 text-sm text-[#b00020]">{[error, staffError].filter(Boolean).join(' — ')}</p>}
 
       {loading ? (
         <p className="text-sm text-[#3d3b66]/70">Loading tasks…</p>

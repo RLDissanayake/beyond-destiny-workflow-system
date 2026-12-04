@@ -1,55 +1,53 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { initialClients, initialNotes, initialProjects } from './projectData';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { getProjectClients, getProjects, getTasks, mapProject } from '../../../services/projectService';
 
 const ProjectContext = createContext(null);
-const KEY = 'beyond-destiny-project-module-v2';
-
-function readInitial() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.clients)) return saved;
-  } catch { /* Use demo records if local storage is unavailable. */ }
-  return { projects: initialProjects, clients: initialClients, notes: {} };
-}
 
 export function ProjectProvider({ children }) {
-  const [state, setState] = useState(readInitial);
+  const [clients, setClients] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [clientsLoading, setClientsLoading] = useState(true);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [clientsError, setClientsError] = useState('');
+  const [projectsError, setProjectsError] = useState('');
+  const [teamError, setTeamError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(n => n + 1), []);
 
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch { /* Preview still works when storage is disabled. */ }
-  }, [state]);
+    let ignore = false;
+    setClientsLoading(true);
+    setProjectsLoading(true);
+    setClientsError('');
+    setProjectsError('');
+    setTeamError('');
+    getProjectClients()
+      .then(rows => { if (!ignore) setClients(rows); })
+      .catch(error => { if (!ignore) { setClients([]); setClientsError(error.message); } })
+      .finally(() => { if (!ignore) setClientsLoading(false); });
+    getProjects()
+      .then(rows => { if (!ignore) setProjects(rows.map(mapProject)); })
+      .catch(error => { if (!ignore) { setProjects([]); setProjectsError(error.message); } })
+      .finally(() => { if (!ignore) setProjectsLoading(false); });
+    getTasks()
+      .then(rows => { if (!ignore) setTasks(rows); })
+      .catch(error => { if (!ignore) { setTasks([]); setTeamError(error.message); } });
+    return () => { ignore = true; };
+  }, [revision]);
 
-  function updateProject(id, changes) {
-    setState((previous) => ({
-      ...previous,
-      projects: previous.projects.map((project) =>
-        project.id === id ? { ...project, ...changes } : project
-      ),
-    }));
-  }
+  useEffect(() => {
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refresh]);
 
-  function addClient(data) {
-    const id = String(Math.max(0, ...state.clients.map((client) => Number(client.id) || 0)) + 1).padStart(3, '0');
-    setState((previous) => ({ ...previous, clients: [...previous.clients, { id, ...data }] }));
-    return id;
-  }
+  const projectRows = projects.map(project => ({
+    ...project,
+    assignedStaff: [...new Map(tasks.filter(task => Number(task.project_id) === Number(project.dbId)).flatMap(task => task.assigned_staff || []).map(member => [member.staff_id, member])).values()]
+  }));
 
-  function addProject(data) {
-    const id = `P${String(Math.max(0, ...state.projects.map((project) => Number(project.id.replace('P', '')) || 0)) + 1).padStart(3, '0')}`;
-    setState((previous) => ({ ...previous, projects: [...previous.projects, { id, ...data }] }));
-    return id;
-  }
-
-  function addNote(projectId, message) {
-    const note = { author: 'Manager', time: new Date().toLocaleString(), message, avatar: '' };
-    setState((previous) => ({
-      ...previous,
-      notes: { ...previous.notes, [projectId]: [note, ...(previous.notes[projectId] || initialNotes)] },
-    }));
-  }
-
-  const value = { ...state, updateProject, addClient, addProject, addNote, initialNotes };
+  const value = { clients, projects: projectRows, clientsLoading, clientsError, projectsLoading, projectsError, teamError, refresh };
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }
 

@@ -1,4 +1,3 @@
-
 import express from "express";
 import pool from "../db.js";
 import authenticateToken from "../middleware/authMiddleware.js";
@@ -15,7 +14,7 @@ router.get(
         try {
 
             const result = await pool.query(
-                `SELECT p.*, c.name AS category_name
+                `SELECT p.*, c.name AS category_name, c.is_active AS category_active
                  FROM packages p
                  JOIN package_categories c
                  ON p.category_id = c.category_id
@@ -57,7 +56,7 @@ router.get(
         try {
 
             const result = await pool.query(
-                `SELECT p.*, c.name AS category_name
+                `SELECT p.*, c.name AS category_name, c.is_active AS category_active
                  FROM packages p
                  JOIN package_categories c
                  ON p.category_id = c.category_id
@@ -98,11 +97,16 @@ router.post(
             base_price,
             description,
             inclusions,
+            items,
+            variants,
             is_recommended = false,
             display_order = 1,
             is_active = true
         } = req.body;
 
+        if ((items !== undefined && !Array.isArray(items)) || (variants !== undefined && !Array.isArray(variants))) {
+            return res.status(400).json({ message: "Items and variants must be arrays." });
+        }
         if (
             !Number.isInteger(category_id) ||
             category_id <= 0 ||
@@ -136,11 +140,13 @@ router.post(
                     base_price,
                     description,
                     inclusions,
+            items,
+            variants,
                     is_recommended,
                     display_order,
                     is_active
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11)
                 RETURNING *`,
                 [
                     category_id,
@@ -149,6 +155,8 @@ router.post(
                     base_price,
                     description || null,
                     inclusions || null,
+                    JSON.stringify(items ?? []),
+                    JSON.stringify(variants ?? []),
                     is_recommended,
                     display_order,
                     is_active
@@ -203,11 +211,16 @@ router.put(
             base_price,
             description,
             inclusions,
+            items,
+            variants,
             is_recommended,
             display_order,
             is_active
         } = req.body;
 
+        if ((items !== undefined && !Array.isArray(items)) || (variants !== undefined && !Array.isArray(variants))) {
+            return res.status(400).json({ message: "Items and variants must be arrays." });
+        }
         if (
             !Number.isInteger(category_id) ||
             category_id <= 0 ||
@@ -241,11 +254,13 @@ router.put(
                     event_type = $3,
                     base_price = $4,
                     description = $5,
-                    inclusions = $6,
-                    is_recommended = $7,
-                    display_order = $8,
-                    is_active = $9
-                 WHERE package_id = $10
+                    inclusions = COALESCE($6, inclusions),
+                    items = COALESCE($7::jsonb, items),
+                    variants = COALESCE($8::jsonb, variants),
+                    is_recommended = $9,
+                    display_order = $10,
+                    is_active = $11
+                 WHERE package_id = $12
                  RETURNING *`,
                 [
                     category_id,
@@ -253,7 +268,9 @@ router.put(
                     event_type.trim(),
                     base_price,
                     description || null,
-                    inclusions || null,
+                    inclusions ?? null,
+                    items === undefined ? null : JSON.stringify(items),
+                    variants === undefined ? null : JSON.stringify(variants),
                     is_recommended,
                     display_order,
                     is_active,

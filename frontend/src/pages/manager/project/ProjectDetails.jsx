@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { deliverables, initialNotes, photos, teamMembers, workflowSteps } from './projectData';
+import { getProject, getProjectTasks, getProjectWorkflow, getStaff, getTaskTypes, assignTask, verifyProjectStage, createProject, updateProject, mapProject } from '../../../services/projectService';
 import { useProjectStore } from './projectStore';
 import { AppIcon, cardClass, primaryButton, secondaryButton } from './ProjectLayout';
 
@@ -12,38 +12,43 @@ function Panel({ title, icon = 'person', action, children, className = '' }) {
   return <section className={`${cardClass} ${className}`}><div className="mb-4 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-[14px] font-bold"><AppIcon name={icon} size={17}/>{title}</h3>{action}</div>{children}</section>;
 }
 
-// Figma "Assign User" frame (1121:5034): Assign Task modal.
-function AssignTaskModal({ project, projects, onClose, onAssign }) {
-  const [employee, setEmployee] = useState(teamMembers[0]?.name || '');
-  const [task, setTask] = useState('Editing');
-  const [selectedProject, setSelectedProject] = useState(project.id);
+function AssignTaskModal({ project, staff, taskTypes, onClose, onAssign }) {
+  const [employee, setEmployee] = useState('');
+  const [task, setTask] = useState('');
   const [priority, setPriority] = useState('Medium');
-  const [dueDate, setDueDate] = useState('2026-06-20');
-  const [description, setDescription] = useState('Edit and colour-correct the selected wedding photographs.');
-  const [files, setFiles] = useState([]);
-  const member = teamMembers.find((item) => item.name === employee);
+  const [dueDate, setDueDate] = useState(project.deliveryDate || '');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const member = staff.find(item => String(item.staff_id) === employee);
   const field = 'mt-2 h-[42px] w-full rounded-[8px] border border-[#D6D2CA] bg-[#EDEBE6] px-3 text-[13px] text-[#27272A] outline-[#3B3A63]';
   const label = 'block text-[13px] font-bold text-[#2D2C38]';
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    onAssign({
-      employee,
-      role: member?.role || '',
-      task,
-      projectId: selectedProject,
-      priority,
-      dueDate,
-      description: description.trim(),
-      fileNames: files.map((file) => file.name),
-      createdAt: new Date().toISOString(),
-    });
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onAssign({
+        project_id: project.dbId,
+        staff_id: Number(employee),
+        task_type_id: Number(task),
+        priority,
+        deadline: dueDate,
+        description: description.trim()
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-3 py-5"
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      onMouseDown={(event) => { if (!saving && event.target === event.currentTarget) onClose(); }}
     >
       <section
         role="dialog"
@@ -53,42 +58,39 @@ function AssignTaskModal({ project, projects, onClose, onAssign }) {
       >
         <div className="flex h-[53px] shrink-0 items-center justify-between border-b-2 border-[#2696E8] bg-[#E2DFEC] px-5">
           <h2 id="assign-task-title" className="text-[17px] font-bold text-[#353457]">Assign Task</h2>
-          <button type="button" onClick={onClose} aria-label="Close Assign Task" className="cursor-pointer p-1 text-[21px] text-[#57536A]">×</button>
+          <button type="button" disabled={saving} onClick={onClose} aria-label="Close Assign Task" className="cursor-pointer p-1 text-[21px] text-[#57536A]">×</button>
         </div>
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[33px] pb-[22px] pt-[20px]">
           <div className="space-y-[16px]">
             <label className={label}>
-              Employee
+              Staff Member
               <div className="relative mt-3 flex h-[54px] items-center gap-3 rounded-[8px] border border-[#D6D2CA] bg-[#EDEBE6] px-3">
-                <Avatar src={member?.avatar} label={employee} size="size-[45px]" />
+                <Avatar label={member?.user_name} size="size-[45px]" />
                 <div className="pointer-events-none min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-bold text-[#1E1D2E]">{employee}</p>
-                  <p className="text-[11px] font-normal text-[#6B6875]">{member?.role}</p>
+                  <p className="truncate text-[13px] font-bold text-[#1E1D2E]">{member?.user_name || 'Select staff member'}</p>
+                  <p className="text-[11px] font-normal text-[#6B6875]">{member?.job_role}</p>
                 </div>
                 <span aria-hidden="true" className="pointer-events-none text-[#6B6875]">⌄</span>
                 <select
-                  aria-label="Employee"
+                  aria-label="Staff Member"
                   required
                   value={employee}
                   onChange={(event) => setEmployee(event.target.value)}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 >
-                  {teamMembers.map((item) => <option key={item.name} value={item.name}>{item.name} — {item.role}</option>)}
+                  <option value="">Select staff member</option>{staff.map(item => <option key={item.staff_id} value={item.staff_id}>{item.user_name} — {item.job_role}</option>)}
                 </select>
               </div>
             </label>
             <label className={label}>
               Task
               <select required value={task} onChange={(event) => setTask(event.target.value)} className={field}>
-                {['Editing', 'Filtering', 'Photo Selection', 'Retouch', 'Album Design', 'Video Trailer Creating', 'Client Review Feedback', 'Full Video Creating', 'Layout Finalizing', 'Ready for Print'].map((item) => <option key={item}>{item}</option>)}
+                <option value="">Select task type</option>{taskTypes.map(item => <option key={item.task_type_id} value={item.task_type_id}>{item.type_name}</option>)}
               </select>
             </label>
             <label className={label}>
               Project / Client
-              <select required value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)} className={field}>
-                {projects.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.id})</option>)}
-                {project.id === 'DRAFT' && <option value="DRAFT">{project.name} (Draft)</option>}
-              </select>
+              <input readOnly value={`${project.name} (${project.id})`} className={field}/>
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className={label}>
@@ -116,34 +118,14 @@ function AssignTaskModal({ project, projects, onClose, onAssign }) {
               </div>
             </label>
             <div>
-              <label htmlFor="assign-task-files" className={label}>Related Files (Optional)</label>
-              <label htmlFor="assign-task-files" className="mt-3 flex min-h-[62px] cursor-pointer flex-col items-center justify-center rounded-[8px] border border-dashed border-[#D6D2CA] text-center text-[12px] font-normal text-[#3F3F46]">
-                <span>📎 &nbsp;Click to upload files</span>
-                <span className="text-[10px] text-[#8B8996]">PNG, JPG, PDF (Max 10MB each)</span>
-              </label>
-              <input
-                id="assign-task-files"
-                type="file"
-                multiple
-                accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
-                className="sr-only"
-                onChange={(event) => {
-                  const selected = Array.from(event.target.files || []);
-                  if (selected.some((file) => file.size > 10 * 1024 * 1024)) {
-                    window.alert('Each file must be 10 MB or smaller.');
-                    event.target.value = '';
-                    setFiles([]);
-                    return;
-                  }
-                  setFiles(selected);
-                }}
-              />
-              {files.length > 0 && <p className="mt-2 break-words text-[11px] text-[#3B3A63]">{files.map((file) => file.name).join(', ')}</p>}
+              <span className={label}>Related Files (Optional)</span>
+              <p className="mt-3 rounded-[8px] border border-dashed border-[#D6D2CA] p-3 text-center text-[11px] text-[#6B6875]">File storage is not connected.</p>
             </div>
+            {error && <p role="alert" className="text-[12px] text-red-600">{error}</p>}
           </div>
           <div className="mt-12 flex justify-end gap-6">
-            <button type="button" onClick={onClose} className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#DFD9E3] px-4 text-[12px] font-bold text-[#3B3A63]">Cancel</button>
-            <button type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">Assign Task</button>
+            <button type="button" disabled={saving} onClick={onClose} className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#DFD9E3] px-4 text-[12px] font-bold text-[#3B3A63]">Cancel</button>
+            <button disabled={saving || !employee || !task} type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">{saving ? 'Assigning...' : 'Assign Task'}</button>
           </div>
         </form>
       </section>
@@ -151,34 +133,70 @@ function AssignTaskModal({ project, projects, onClose, onAssign }) {
   );
 }
 
-function TeamPanel({ project, projects, onTaskAssigned, notify }) {
+function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned, notify }) {
   const [open, setOpen] = useState(false);
+  const members = [...new Map(tasks.flatMap(task => task.assigned_staff || []).map(member => [member.staff_id, member])).values()];
   return <>
-    <Panel title="Assigned Team" action={<button onClick={() => setOpen(true)} className="cursor-pointer rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px]">+ Add Team Member</button>}>
-      <div className="space-y-3">{teamMembers.map((member) => <div key={member.name} className="flex items-center gap-3"><Avatar src={member.avatar} label={member.name}/><div className="min-w-0 flex-1"><p className="text-[12px] font-semibold">{member.name}</p><p className="text-[10px] text-[#525464]">{member.role}</p></div><span className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px]">{member.role}</span></div>)}</div>
+    <Panel title="Assigned Team" action={<button disabled={disabled || !staff.length || !taskTypes.length} onClick={() => setOpen(true)} className="cursor-pointer rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px] disabled:opacity-50">+ Add Team Member</button>}>
+      <div className="space-y-3">{members.map(member => <div key={member.staff_id} className="flex items-center gap-3"><Avatar label={member.staff_name}/><div className="min-w-0 flex-1"><p className="text-[12px] font-semibold">{member.staff_name}</p><p className="text-[10px] text-[#525464]">{member.job_role}</p></div><span className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px]">{member.job_role}</span></div>)}</div>
+      {!members.length && <p className="text-[11px]">No staff assigned.</p>}
+      {!disabled && (!staff.length || !taskTypes.length) && <p className="mt-2 text-[10px]">Active staff and task types are required.</p>}
+      <div className="mt-3 space-y-2">{tasks.map(task => <div key={task.task_id} className="rounded border border-[#D9D9D9] p-2 text-[11px]"><b>{task.title}</b><p>{task.status} · {task.priority || 'Medium'}</p><p>{(task.assigned_staff || []).map(member => member.staff_name).join(', ')}</p></div>)}</div>
     </Panel>
-    {open && <AssignTaskModal project={project} projects={projects} onClose={() => setOpen(false)} onAssign={(assignment) => { onTaskAssigned(assignment); setOpen(false); notify(`Task assigned to ${assignment.employee}.`); }}/>} 
+    {open && <AssignTaskModal project={project} staff={staff} taskTypes={taskTypes} onClose={() => setOpen(false)} onAssign={async assignment => { await onTaskAssigned(assignment); setOpen(false); notify('Task assigned successfully.'); }}/>} 
   </>;
 }
 
-function NotesPanel({ projectId }) {
-  const { notes, addNote } = useProjectStore();
+function NotesPanel({ project, disabled, onSave }) {
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
-  const items = notes[projectId] || initialNotes;
-  return <Panel title="Project Notes" icon="note" action={<button onClick={() => setEditing(!editing)} className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[10px]">+ Add Note</button>}>
-    {editing && <form onSubmit={(e) => { e.preventDefault(); if (message.trim()) { addNote(projectId, message.trim()); setMessage(''); setEditing(false); } }} className="mb-4 space-y-2"><textarea required aria-label="New note" value={message} onChange={(e) => setMessage(e.target.value)} className="min-h-20 w-full rounded-md border border-[#aaa5b6] p-2 text-[12px]"/><button className={primaryButton}>Save Note</button></form>}
-    <div className="space-y-3">{items.map((note, i) => <div key={`${note.time}-${i}`} className="flex gap-2 rounded-md border border-[#D9D9D9] p-2"><Avatar src={note.avatar} label={note.author} size="size-8"/><div><p className="text-[11px] font-bold">{note.author}</p><p className="text-[9px] text-[#777185]">{note.time}</p><p className="mt-1 text-[10px] text-[#525464]">{note.message}</p></div></div>)}</div>
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e) {
+    e.preventDefault();
+    if (!message.trim() || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(message.trim());
+      setMessage('');
+      setEditing(false);
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+  return <Panel title="Project Notes" icon="note" action={<button disabled={disabled || saving} onClick={() => setEditing(!editing)} className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[10px] disabled:opacity-50">+ Add Note</button>}>
+    {editing && <form onSubmit={submit} className="mb-4 space-y-2"><textarea required aria-label="New note" value={message} onChange={e => setMessage(e.target.value)} className="min-h-20 w-full rounded-md border border-[#aaa5b6] p-2 text-[12px]"/><button disabled={saving} className={primaryButton}>{saving ? 'Saving...' : 'Save Note'}</button></form>}
+    {error && <p role="alert" className="text-[11px] text-red-600">{error}</p>}
+    <p className="whitespace-pre-wrap text-[11px]">{project.notes || 'No project notes.'}</p>
   </Panel>;
 }
 
-function WorkflowPanel({ project, onUpdate, notify }) {
-  const [active, setActive] = useState(project.workflowStep ?? 2);
-  return <Panel title="Project Workflow Status" className="h-full"><div className="space-y-2">{workflowSteps.map((step, index) => {
-    const done = index < active;
-    const current = index === active;
-    return <div key={step} className="flex items-center justify-between gap-2 text-[11px]"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${done ? 'bg-[#69B76B]' : current ? 'bg-[#242590]' : 'bg-[#8B8996]'}`}/>{step}</span><span className={`rounded-sm px-2 py-0.5 text-[9px] ${done ? 'bg-[#DDF5DB] text-[#45874B]' : current ? 'bg-[#C7C4E1] text-[#242590]' : 'bg-[#E5E5E5] text-[#777]'}`}>{done ? 'Completed' : current ? 'In Progress' : 'Pending'}</span></div>;
-  })}</div><div className="mt-5 flex flex-wrap justify-end gap-2"><button className={secondaryButton} onClick={() => notify('Workflow history is available after backend integration.')}>View Client</button><button className={primaryButton} onClick={() => { const next = Math.min(workflowSteps.length, active + 1); setActive(next); onUpdate({ workflowStep: next, progress: Math.min(100, Math.round(next / workflowSteps.length * 100)) }); }}>Update Status ›</button></div></Panel>;
+function WorkflowPanel({ workflow, onVerify, onViewClient, disabled }) {
+  const [status, setStatus] = useState('Completed');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const stages = workflow?.stages || [];
+  const next = stages.find(stage => stage.controlled_by === 'Manager' && stage.status === 'Awaiting Verification');
+  const skippable = ['Album', 'Enlargement', 'Video'].includes(next?.stage);
+  useEffect(() => { setStatus('Completed'); setNotes(''); setError(''); }, [next?.stage]);
+  async function submit(e) {
+    e.preventDefault();
+    if (!next || saving) return;
+    setSaving(true);
+    setError('');
+    try { await onVerify({ stage: next.stage, status, notes: notes.trim() }); }
+    catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+  return <Panel title="Project Workflow Status" className="h-full"><div className="space-y-2">{stages.map(step => {
+    const done = ['Completed', 'Not Applicable'].includes(step.status);
+    const current = step.stage === workflow.current_stage || step.status === 'Awaiting Verification';
+    return <div key={step.stage} className="flex items-center justify-between gap-2 text-[11px]"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${done ? 'bg-[#69B76B]' : current ? 'bg-[#242590]' : 'bg-[#8B8996]'}`}/>{step.stage}</span><span className={`rounded-sm px-2 py-0.5 text-[9px] ${done ? 'bg-[#DDF5DB] text-[#45874B]' : current ? 'bg-[#C7C4E1] text-[#242590]' : 'bg-[#E5E5E5] text-[#777]'}`}>{step.status}</span></div>;
+  })}</div>
+  {!stages.length && <p className="text-[11px]">Create the project to start its workflow.</p>}
+  {next && !disabled && <form onSubmit={submit} className="mt-4 space-y-2 text-[11px]"><label className="block font-bold">Verify {next.stage}<select value={status} onChange={e => setStatus(e.target.value)} className="mt-1 block w-full rounded border p-2"><option>Completed</option>{skippable && <option>Not Applicable</option>}</select></label><textarea required={status === 'Not Applicable'} placeholder="Verification notes / reason" value={notes} onChange={e => setNotes(e.target.value)} className="w-full rounded border p-2"/>{error && <p role="alert" className="text-red-600">{error}</p>}<button disabled={saving} className={primaryButton}>{saving ? 'Verifying...' : 'Update Status ›'}</button></form>}
+  <div className="mt-5 flex flex-wrap justify-end gap-2"><button className={secondaryButton} onClick={onViewClient}>View Client</button></div></Panel>;
 }
 
 function QuickActionIcon({ kind }) {
@@ -206,7 +224,7 @@ function QuickActionIcon({ kind }) {
   </svg>;
 }
 
-function ActionsPanel({ notify }) {
+function ActionsPanel({ notify, onInternalNote }) {
   const entries = [
     { title: 'Add Client Change Request', subtitle: 'Track client change request', kind: 'request', tile: 'bg-[#FFCBCF]' },
     { title: 'Upload Excel Sheet', subtitle: 'Upload Excel files for client changes request', kind: 'excel', tile: 'bg-[#CEFFCF]' },
@@ -221,7 +239,7 @@ function ActionsPanel({ notify }) {
           <button
             key={entry.title}
             type="button"
-            onClick={() => notify(`${entry.title} will be connected to file storage and the backend.`)}
+            onClick={() => entry.kind === 'note' ? onInternalNote() : notify(`${entry.title} is not connected.`)}
             className="flex min-h-[65px] w-full cursor-pointer items-center gap-[10px] rounded-[5px] border border-[#C7C6D6] bg-white px-[12px] py-[8px] text-left transition-colors hover:bg-[#FAF7F1]"
           >
             <span className={`grid size-[43px] shrink-0 place-items-center rounded-[8px] ${entry.tile}`}>
@@ -242,12 +260,12 @@ function ActionsPanel({ notify }) {
 function SummaryCard({ project, client, onViewClient }) {
   return <div className={`${cardClass} flex min-h-[177px] items-center gap-4`}>
     <div className="h-[145px] w-[125px] shrink-0 overflow-hidden rounded-sm bg-[#D9D9D9]">{project.photo ? <img className="size-full object-cover" src={project.photo} alt={project.name}/> : <span className="grid size-full place-items-center text-4xl">📷</span>}</div>
-    <div className="min-w-0 flex-1 text-[11px]"><div className="flex items-center justify-between gap-2"><span>Project ID - {project.id}</span><span className="rounded bg-[#C7C4E1] px-2 py-1 text-[9px]">{project.status}</span></div><h2 className="my-1 text-[17px] font-bold">{project.name}</h2><div className="my-2 flex flex-wrap gap-x-4 gap-y-1"><span>{project.event}</span><span>{project.date}</span><span>{project.location}</span></div><div className="my-2 flex items-center justify-between rounded border border-[#3B3A63] px-2 py-1"><span><b>▣ {project.package || 'Basic Package'}</b><span className="block text-[9px]">Photography • Videography</span></span><button onClick={onViewClient} className="rounded-sm border border-[#3B3A63] px-2 py-1 text-[9px]">View Client ›</button></div><div className="flex items-center gap-3"><span className="whitespace-nowrap font-bold">Overall Progress</span><div className="h-1 flex-1 bg-[#D9D9D9]"><div className="h-full bg-[#69BA51]" style={{ width: `${project.progress}%` }}/></div><span>{project.progress}%</span></div><p className="mt-1 text-[8px] text-[#777185]">Last Updated {project.updatedAt || '10 September 2025'} by Manager</p></div>
+    <div className="min-w-0 flex-1 text-[11px]"><div className="flex items-center justify-between gap-2"><span>Project ID - {project.id}</span><span className="rounded bg-[#C7C4E1] px-2 py-1 text-[9px]">{project.status}</span></div><h2 className="my-1 text-[17px] font-bold">{project.name}</h2><div className="my-2 flex flex-wrap gap-x-4 gap-y-1"><span>{project.event}</span><span>{project.date}</span><span>{project.location}</span></div><div className="my-2 flex items-center justify-between rounded border border-[#3B3A63] px-2 py-1"><span><b>▣ {project.package || '—'}</b><span className="block text-[9px]">Selected client package</span></span><button onClick={onViewClient} className="rounded-sm border border-[#3B3A63] px-2 py-1 text-[9px]">View Client ›</button></div><div className="flex items-center gap-3"><span className="whitespace-nowrap font-bold">Overall Progress</span><div className="h-1 flex-1 bg-[#D9D9D9]"><div className="h-full bg-[#69BA51]" style={{ width: `${project.progress}%` }}/></div><span>{project.progress}%</span></div><p className="mt-1 text-[8px] text-[#777185]">{project.createdAt ? `Created ${project.createdAt.slice(0, 10)}` : 'New project'}</p></div>
   </div>;
 }
 
 function DeliveryCard({ project }) {
-  return <div className={`${cardClass} flex min-h-[177px] flex-col justify-center divide-y divide-[#E6DADA] border-[#B86666] px-6`}><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▣</span><div><p className="text-[11px]">Delivery Date</p><p className="text-[14px] font-medium">{project.deliveryDate || '30 July 2026'}</p></div></div><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▤</span><div><p className="text-[11px]">Days Remaining</p><p className="text-[22px] text-[#C72727]">20 Days</p></div></div></div>;
+  return <div className={`${cardClass} flex min-h-[177px] flex-col justify-center divide-y divide-[#E6DADA] border-[#B86666] px-6`}><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▣</span><div><p className="text-[11px]">Delivery Date</p><p className="text-[14px] font-medium">{project.deliveryDate || 'Not set'}</p></div></div><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▤</span><div><p className="text-[11px]">Days Remaining</p><p className="text-[22px] text-[#C72727]">{project.deliveryDate ? `${Math.ceil((new Date(`${project.deliveryDate}T23:59:59+05:30`).getTime() - Date.now()) / 86400000)} Days` : '—'}</p></div></div></div>;
 }
 
 export default function ProjectDetails({ review = false }) {
@@ -255,58 +273,114 @@ export default function ProjectDetails({ review = false }) {
   const [query] = useSearchParams();
   const navigate = useNavigate();
   const { notify } = useOutletContext();
-  const { clients, projects, addProject, updateProject } = useProjectStore();
+  const { clients, clientsLoading, clientsError, refresh } = useProjectStore();
   const isNew = projectId === undefined;
-  const client = clients.find((c) => c.id === query.get('client')) || clients[0];
-  const existing = projects.find((p) => p.id === projectId);
-  const draft = useMemo(() => ({ id: 'DRAFT', clientId: client.id, name: client.name, date: '15 June 2026', event: 'Wedding', location: 'Colombo', progress: 0, status: 'In Progress', photo: photos[`P${client.id}`] || '', package: 'Basic Package', services: ['Photography','Videography'] }), [client]);
-  const project = isNew ? draft : existing;
-  const [form, setForm] = useState({ event: 'Wedding', date: '2026-07-30', location: 'Colombo', package: 'Basic Package' });
+  const client = clients.find(c => c.id === query.get('client'));
+  const [record, setRecord] = useState(null);
+  const [workflow, setWorkflow] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [taskTypes, setTaskTypes] = useState([]);
+  const [loading, setLoading] = useState(!isNew);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [form, setForm] = useState({ name: '', date: '', deadline: '', notes: '' });
+  useEffect(() => {
+    if (!isNew || !client) return;
+    setForm({ name: client.name, date: client.functionDate, deadline: '', notes: '' });
+  }, [isNew, client?.id]);
+  useEffect(() => {
+    if (isNew) return;
+    let ignore = false;
+    setLoading(true);
+    setError('');
+    setRecord(null);
+    Promise.all([getProject(projectId), getProjectWorkflow(projectId), getProjectTasks(projectId)])
+      .then(([row, flow, assigned]) => {
+        if (ignore) return;
+        setRecord(mapProject(row));
+        setWorkflow(flow);
+        setTasks(assigned);
+      })
+      .catch(err => { if (!ignore) setError(err.message); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [projectId, isNew, revision]);
+  useEffect(() => {
+    if (isNew) return;
+    let ignore = false;
+    Promise.all([getStaff(), getTaskTypes()])
+      .then(([members, types]) => { if (!ignore) { setStaff(members); setTaskTypes(types); } })
+      .catch(err => { if (!ignore) notify(err.message); });
+    return () => { ignore = true; };
+  }, [isNew]);
 
-  if (!project) return <div role="alert" className="py-20 text-center"><h2 className="mb-4 text-xl">Project not found</h2><button className={primaryButton} onClick={() => navigate('/manager/projects')}>Back to Project</button></div>;
-  const linkedClient = clients.find((c) => c.id === project.clientId) || client;
-  const notesKey = isNew ? `draft-${client.id}` : project.id;
-  const mark = (changes) => { if (!isNew) updateProject(project.id, changes); };
+  if ((isNew && clientsLoading) || (!isNew && loading)) return <p className="py-20 text-center">Loading project information...</p>;
+  if (isNew && (clientsError || !client)) return <div role="alert" className="py-20 text-center"><p>{clientsError || 'Select an existing client first.'}</p><button className={primaryButton} onClick={() => navigate('/manager/projects/new')}>Select Client</button></div>;
+  if (!isNew && (!record || record.id !== projectId)) return <div role="alert" className="py-20 text-center"><p>{error || 'Project not found.'}</p><button className={primaryButton} onClick={() => setRevision(n => n + 1)}>Retry</button><button className={secondaryButton} onClick={() => navigate('/manager/projects')}>Back to Project</button></div>;
 
-  const saveNew = () => {
-    const id = addProject({
-        clientId: client.id,
-        name: client.name,
-        event: form.event,
-        date: form.date,
-        location: form.location,
-        package: form.package,
-        progress: 0,
-        status: 'In Progress',
-        photo: photos[`P${client.id}`] || '',
-        services: ['Photography', 'Videography']
-    });
+  const stages = workflow?.stages || [];
+  const progress = stages.length ? Math.round(stages.filter(stage => ['Completed', 'Not Applicable'].includes(stage.status)).length * 100 / stages.length) : 0;
+  const project = isNew ? { id: 'DRAFT', clientId: client.id, name: form.name || client.name, date: form.date, event: client.eventType, location: client.venue, package: client.packageName, packagePrice: client.packagePrice, deliveryDate: form.deadline, notes: form.notes, progress: 0, status: 'Draft' } : { ...record, progress };
+  const linkedClient = isNew ? client : clients.find(c => c.id === project.clientId) || { id: project.clientId, name: record.clientName, phone: record.phone, email: record.email, address: '' };
+  const viewClient = () => navigate(`/manager/clients/${project.clientId}`);
+  const completed = project.status === 'Done & Dusted';
+  const reload = () => { refresh(); setRevision(n => n + 1); };
 
-    navigate(`/manager/projects/${id}`);
-};
+  async function saveNew(e) {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const response = await createProject({ client_id: Number(client.id), project_name: form.name.trim(), event_date: form.date, deadline: form.deadline || null, notes: form.notes.trim() || null });
+      refresh();
+      navigate(`/manager/projects/${response.project.project_code}`, { replace: true });
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+
+  async function saveNote(message) {
+    const latest = await getProject(project.id);
+    const stamp = new Date().toLocaleString();
+    await updateProject(project.id, { notes: [latest.notes, `${stamp} — ${message}`].filter(Boolean).join('\n\n') });
+    reload();
+  }
+
+  async function verify(data) {
+    await verifyProjectStage(project.id, data);
+    reload();
+    notify(`${data.stage} verified successfully.`);
+  }
+
+  async function finish() {
+    if (saving) return;
+    const next = stages.find(stage => stage.stage === 'Done & Dusted');
+    if (next?.status !== 'Awaiting Verification') { notify('Verify all preceding stages first.'); return; }
+    if (!window.confirm('Confirm all deliverables have been handed over to the client?')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await verifyProjectStage(project.id, { stage: 'Done & Dusted', status: 'Completed', notes: 'Final delivery confirmed by Manager.' });
+      refresh();
+      navigate('/manager/projects');
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
 
   return <div className="space-y-5">
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"><SummaryCard project={project} client={linkedClient} onViewClient={() => notify('Client view will be connected to the team’s Client Management module.')}/><DeliveryCard project={project}/></div>
-    {isNew && !review && <section className={cardClass}><h3 className="mb-3 text-[14px] font-bold">New Project Information</h3><div className="grid gap-3 sm:grid-cols-2">{[['event','Event Type'],['date','Event Date'],['location','Location'],['package','Package']].map(([key,label]) => <label key={key} className="text-[11px]">{label}<input type={key === 'date' ? 'date' : 'text'} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="mt-1 block w-full rounded-md border border-[#aaa5b6] p-2 text-[13px]"/></label>)}</div></section>}
+    {error && <p role="alert" className="rounded border border-red-400 p-3 text-red-600">{error}</p>}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"><SummaryCard project={project} client={linkedClient} onViewClient={viewClient}/><DeliveryCard project={project}/></div>
+    {isNew && !review && <form id="new-project-form" onSubmit={saveNew} className={cardClass}><h3 className="mb-3 text-[14px] font-bold">New Project Information</h3><div className="grid gap-3 sm:grid-cols-2">{[['name','Project Name'],['date','Event Date'],['deadline','Delivery Deadline']].map(([key,label]) => <label key={key} className="text-[11px]">{label}<input required={key !== 'deadline'} type={key === 'name' ? 'text' : 'date'} value={form[key]} onChange={e => setForm(previous => ({ ...previous, [key]: e.target.value }))} className="mt-1 block w-full rounded-md border border-[#aaa5b6] p-2 text-[13px]"/></label>)}<label className="text-[11px]">Project Notes<textarea value={form.notes} onChange={e => setForm(previous => ({ ...previous, notes: e.target.value }))} className="mt-1 block w-full rounded-md border border-[#aaa5b6] p-2 text-[13px]"/></label></div></form>}
     <div className="grid gap-4 lg:grid-cols-3">
-      <Panel title="Client Information" action={<button onClick={() => notify('Client view will be connected to Client Management.')} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client +</button>}><dl className="grid grid-cols-[110px_1fr] gap-y-3 text-[11px]"><dt>Client ID</dt><dd className="font-semibold">C{linkedClient.id}</dd><dt>Couple Name</dt><dd className="font-semibold">{linkedClient.name}</dd><dt>Contact Number</dt><dd>{linkedClient.phone}</dd><dt>Email</dt><dd className="break-all">{linkedClient.email}</dd><dt>Address</dt><dd>Colombo, Sri Lanka</dd></dl></Panel>
-      <Panel title={review ? 'Package & Deliverables' : 'Package Details'} action={<button onClick={() => notify('Package information is demo data.')} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Details ›</button>}>
-        {review ? <><h4 className="mb-2 text-[11px] font-semibold">{project.package}</h4><ul className="space-y-2">{deliverables.map((item) => <li key={item} className="flex gap-2 text-[11px]"><span className="text-[#47B557]">●</span>{item}</li>)}</ul></> : <><h4 className="text-[12px] font-semibold">PHOTOGRAPHY / VIDEOGRAPHY</h4><p className="my-3 text-[11px]">{project.package} — Photography and Videography</p><ul className="space-y-2">{deliverables.slice(0,5).map((item) => <li key={item} className="text-[11px]"><span className="mr-2 text-green-600">●</span>{item}</li>)}</ul></>}
-      </Panel>
-      <TeamPanel
-        project={project}
-        projects={projects}
-        notify={notify}
-        onTaskAssigned={(assignment) => {
-          const target = projects.find((item) => item.id === assignment.projectId);
-          if (target) updateProject(target.id, { assignedTasks: [...(target.assignedTasks || []), assignment] });
-          else notify('Create the project first to save task assignments.');
-        }}
-      />
-      <WorkflowPanel key={project.id} project={project} onUpdate={mark} notify={notify}/>
-      <ActionsPanel notify={notify}/>
-      <NotesPanel projectId={notesKey}/>
+      <Panel title="Client Information" action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client +</button>}><dl className="grid grid-cols-[110px_1fr] gap-y-3 text-[11px]"><dt>Client ID</dt><dd className="font-semibold">{linkedClient.id}</dd><dt>Couple Name</dt><dd className="font-semibold">{linkedClient.name}</dd><dt>Contact Number</dt><dd>{linkedClient.phone || '—'}</dd><dt>Email</dt><dd className="break-all">{linkedClient.email || '—'}</dd><dt>Address</dt><dd>{linkedClient.address || '—'}</dd></dl></Panel>
+      <Panel title={review ? 'Package & Deliverables' : 'Package Details'} action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client ›</button>}><h4 className="text-[12px] font-semibold">{project.package || 'No selected package'}</h4><p className="my-3 text-[11px]">{project.packagePrice == null ? 'Package price not recorded' : `LKR ${Number(project.packagePrice).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`}</p><p className="text-[10px]">Individual package inclusions are not connected here.</p></Panel>
+      <TeamPanel project={project} tasks={isNew ? [] : tasks} staff={staff} taskTypes={taskTypes} disabled={isNew || completed || project.status === 'Ready to Deliver'} notify={notify} onTaskAssigned={async data => { await assignTask(data); reload(); }}/>
+      <WorkflowPanel key={project.id} workflow={isNew ? null : workflow} onVerify={verify} onViewClient={viewClient} disabled={isNew || completed}/>
+      <ActionsPanel notify={notify} onInternalNote={() => document.getElementById('project-notes-panel')?.scrollIntoView({ behavior: 'smooth' })}/>
+      <div id="project-notes-panel"><NotesPanel key={project.id} project={project} disabled={isNew || completed} onSave={saveNote}/></div>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/manager/projects/new' : '/manager/projects')}>← Back</button><div className="flex flex-wrap gap-3">{!review && !isNew && <button className={primaryButton} onClick={() => navigate(`/manager/projects/${project.id}/done`)}>Review Project</button>}{!review && <button className={secondaryButton} onClick={() => notify('Your draft is saved in this browser.')}>Save As Draft</button>}{isNew && <button onClick={saveNew} className={primaryButton}>Create Project <AppIcon name="arrow" size={18}/></button>}{review && <button className={primaryButton} onClick={() => { updateProject(project.id, { status: 'Completed', progress: 100 }); navigate('/manager/projects'); }}>Mark Completed <AppIcon name="check" size={17}/></button>}{review && <button className={secondaryButton} onClick={() => navigate(`/manager/projects/${project.id}`)}>Edit Project</button>}</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/manager/projects/new' : '/manager/projects')}>← Back</button><div className="flex flex-wrap gap-3">{!isNew && <button className={secondaryButton} onClick={reload}>Refresh</button>}{!review && !isNew && <button className={primaryButton} onClick={() => navigate(`/manager/projects/${project.id}/done`)}>Review Project</button>}{isNew && <button className={secondaryButton} disabled title="Draft storage is not connected">Save As Draft</button>}{isNew && <button type="submit" form="new-project-form" disabled={saving} className={primaryButton}>{saving ? 'Creating...' : 'Create Project'} <AppIcon name="arrow" size={18}/></button>}{review && !completed && <button className={primaryButton} disabled={saving || !stages.some(stage => stage.stage === 'Done & Dusted' && stage.status === 'Awaiting Verification')} onClick={finish}>Mark Completed <AppIcon name="check" size={17}/></button>}{review && <button className={secondaryButton} onClick={() => navigate(`/manager/projects/${project.id}`)}>Back to Project</button>}</div></div>
   </div>;
 }

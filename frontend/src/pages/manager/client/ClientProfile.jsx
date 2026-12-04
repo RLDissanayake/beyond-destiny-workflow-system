@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
-import { getClientProfile, saveClientProfile } from "../../../services/clientService";
+import { useNavigate, useParams } from 'react-router-dom'
+import { getClientProfile, saveClientProfile, updateClient } from "../../../services/clientService";
+
+import AddClientModal from "../../../components/manager/AddClientModal";
 
 import {
   MdDescription,
@@ -142,238 +144,10 @@ function serviceLabel(
 
 
 
-function fromCounts(
-  done,
-  total,
-  started = 0
-) {
-  if (
-    total > 0 &&
-    done === total
-  ) {
-    return {
-      status: 'completed',
-      done,
-      total,
-    }
-  }
-
-  if (
-    done > 0 ||
-    started > 0
-  ) {
-    return {
-      status: 'in-progress',
-      done,
-      total,
-    }
-  }
-
-  return {
-    status: 'not-started',
-    done,
-    total,
-  }
-}
-
-const LOCKED_STAGE = {
-  status: 'locked',
-  done: 0,
-  total: 0,
-}
-
-
-function buildStaffWorkflow(
-  stageTasks
-) {
-  const getStaffStage = (
-    key
-  ) => {
-    const stage =
-      stageTasks?.[key] || {}
-
-    return fromCounts(
-      stage.done ?? 0,
-      stage.total ?? 0,
-      stage.started ?? 0
-    )
-  }
-
-  const filtering =
-    getStaffStage(
-      'filtering'
-    )
-
-  const selecting =
-    getStaffStage(
-      'selecting'
-    )
-
-  const editing =
-    getStaffStage(
-      'editing'
-    )
-
-  const retouching =
-    getStaffStage(
-      'retouching'
-    )
-
-  const album =
-    getStaffStage(
-      'album'
-    )
-
-  const enlargement =
-    getStaffStage(
-      'enlargement'
-    )
-
-  const video =
-    getStaffStage(
-      'video'
-    )
-
-
-  const stage1 = {
-    no: 1,
-    name: 'Filtering',
-    ...filtering,
-  }
-
-
-  const stage2 = {
-    no: 2,
-    name: 'Selecting',
-
-    ...(stage1.status ===
-    'completed'
-      ? selecting
-      : LOCKED_STAGE),
-  }
-
-
-  const stage3 = {
-    no: 3,
-    name: 'Editing',
-
-    ...(stage2.status ===
-    'completed'
-      ? editing
-      : LOCKED_STAGE),
-  }
-
-  const stage4 = {
-    no: 4,
-    name: 'Retouching',
-
-    ...(stage3.status ===
-    'completed'
-      ? retouching
-      : LOCKED_STAGE),
-  }
-
-  const stage5Data =
-    album.total > 0
-      ? album
-      : {
-          status:
-            'not-started',
-          done: 0,
-          total: 0,
-        }
-
-  const stage5 = {
-    no: 5,
-    name: 'Album',
-
-    ...(stage4.status ===
-    'completed'
-      ? stage5Data
-      : LOCKED_STAGE),
-  }
-
-  const stage6Data =
-    enlargement.total > 0
-      ? enlargement
-      : {
-          status:
-            'not-started',
-          done: 0,
-          total: 0,
-        }
-
-  const stage6 = {
-    no: 6,
-    name: 'Enlargement',
-
-    ...(stage5.status ===
-    'completed'
-      ? stage6Data
-      : LOCKED_STAGE),
-  }
-
-
-
-  const stage7 = {
-    no: 7,
-    name: 'Video',
-
-    ...(stage6.status ===
-    'completed'
-      ? video
-      : LOCKED_STAGE),
-  }
-
-  const stage8 = {
-    no: 8,
-    name:
-      'Ready To Deliver',
-
-    ...(stage7.status ===
-    'completed'
-      ? {
-          status:
-            'not-started',
-          done: 0,
-          total: 0,
-        }
-      : LOCKED_STAGE),
-  }
-
-  const stage9 = {
-    no: 9,
-    name:
-      'Done & Dusted',
-
-    ...(stage8.status ===
-    'completed'
-      ? {
-          status:
-            'not-started',
-          done: 0,
-          total: 0,
-        }
-      : LOCKED_STAGE),
-  }
-
-  return [
-    stage1,
-    stage2,
-    stage3,
-    stage4,
-    stage5,
-    stage6,
-    stage7,
-    stage8,
-    stage9,
-  ]
-}
-
-
 function workflowStageLabel(
   stage
 ) {
+  if (stage.actualLabel) return stage.actualLabel
   if (
     stage.status ===
     'locked'
@@ -681,6 +455,10 @@ export default function ClientProfile({
 }) {
   const { id } =
     useParams()
+  const navigate = useNavigate()
+  const [projectChoice, setProjectChoice] = useState('')
+  const [editClient, setEditClient] = useState(false)
+  const [reload, setReload] = useState(0)
 
   const [
     profile,
@@ -728,7 +506,11 @@ export default function ClientProfile({
   useEffect(() => {
     let ignore = false
 
-    getClientProfile(id)
+    setLoading(true)
+    setError('')
+    setEditingBox(null)
+    setEditBackup(null)
+    getClientProfile(id, projectChoice)
       .then(
         (data) => {
           if (ignore) {
@@ -793,7 +575,7 @@ export default function ClientProfile({
     return () => {
       ignore = true
     }
-  }, [id])
+  }, [id, projectChoice, reload])
 
 
   if (loading) {
@@ -828,10 +610,10 @@ export default function ClientProfile({
   }
 
 
-  const staffWorkflow =
-    buildStaffWorkflow(
-      staffStageTasks
-    )
+  const staffWorkflow = profile.workflowStages.map((stage, index, all) => {
+    const status = stage.status === 'Completed' ? 'completed' : stage.status === 'Not Applicable' ? 'completed' : ['In Progress','Awaiting Verification'].includes(stage.status) ? 'in-progress' : all.slice(0,index).some(previous => !['Completed','Not Applicable'].includes(previous.status)) ? 'locked' : 'not-started';
+    return {no:index+1,name:stage.stage,status,total:stage.total_tasks || 0,done:stage.completed_tasks || 0,actualLabel:stage.status === 'Not Applicable' ? 'Not Applicable' : stage.status === 'Awaiting Verification' ? 'Awaiting Verification' : null};
+  })
 
 
 
@@ -921,7 +703,7 @@ export default function ClientProfile({
       const updated =
         await saveClientProfile(
           id,
-          managerDraft
+          managerDraft, profile.projectDbId, editingBox
         )
 
       if (
@@ -999,6 +781,9 @@ export default function ClientProfile({
 
   return (
     <div className="flex flex-col gap-5">
+      {profile.projects.length > 1 && <label className="text-sm">Project <select className="ml-2 rounded border p-2" value={String(profile.projectDbId)} onChange={e=>setProjectChoice(e.target.value)}>{profile.projects.map(p=><option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}</select></label>}
+      {!profile.projectDbId && <p className="text-sm">No project created for this client yet.</p>}
+      {editClient && <AddClientModal client={profile.client} onClose={()=>setEditClient(false)} onSave={async data=>{await updateClient(id,data);setEditClient(false);setReload(n=>n+1);}} />}
 
 
       <section
@@ -1034,6 +819,7 @@ export default function ClientProfile({
               {canEdit && (
                 <button
                   type="button"
+                  onClick={()=>setEditClient(true)}
                   className="flex h-7 cursor-pointer items-center gap-1.5 rounded border border-[#3d3b66] px-3 text-[11px] font-semibold text-[#3d3b66] hover:bg-[#ece9e3]"
                 >
                   <MdEdit />
@@ -1044,11 +830,12 @@ export default function ClientProfile({
 
               <button
                 type="button"
+                onClick={()=>navigate('/manager/clients')}
                 className="flex h-7 cursor-pointer items-center gap-1.5 rounded border border-[#3d3b66] px-3 text-[11px] font-semibold text-[#3d3b66] hover:bg-[#ece9e3]"
               >
                 <MdVisibility />
 
-                View Client
+                Client List
               </button>
             </div>
           </div>
@@ -1202,6 +989,7 @@ export default function ClientProfile({
               }
             `}
           >
+            {!photography && !videography && <div><p className="text-xs font-semibold">{profile.packageSummary.name || 'No package assigned'}</p><ListBlock title="Package included" items={profile.packageSummary.included}/></div>}
             {photography && (
               <div
                 className={
@@ -1361,8 +1149,7 @@ export default function ClientProfile({
           Each workflow stage becomes
           available only after the
           previous stage is completed.
-          Status updates are based on
-          Staff tasks only.
+          Photography stages follow staff tasks; delivery stages follow Manager verification.
         </p>
       </section>
 
@@ -1374,6 +1161,7 @@ export default function ClientProfile({
       )}
 
 
+      <p className="text-xs text-[#3d3b66]">Checklist records are separate from final stage verification. {profile.projectDbId && <button className="underline" onClick={()=>navigate(`/manager/projects/${profile.projectId}`)}>Open Project for verification</button>}</p>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
         {CHECKLIST_BOXES.map(
           (box) => {
@@ -1411,7 +1199,7 @@ export default function ClientProfile({
                   saving
                 }
                 disabled={
-                  anotherBoxEditing
+                  anotherBoxEditing || !profile.projectDbId || profile.projectStatus === 'Done & Dusted'
                 }
                 onStartEdit={() =>
                   startManagerEdit(

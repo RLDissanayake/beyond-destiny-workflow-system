@@ -136,10 +136,6 @@ const handleDeletePackage = async () => {
     setLoading(true)
     setError('')
 
-    if (rows.length === 1 && page > 1) {
-        setPage((prev) => prev - 1)
-    }
-
     setRefreshKey((prev) => prev + 1)
 }
 
@@ -316,8 +312,8 @@ const handleDeletePackage = async () => {
                                 <button
                                     type="button"
                                     onClick={() => setDeletingPackage(pkg)}
-                                    title="Delete package"
-                                    aria-label={`Delete ${pkg.name}`}
+                                    title="Deactivate package"
+                                    aria-label={`Deactivate ${pkg.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
                                     <MdDeleteOutline />
@@ -428,7 +424,7 @@ const handleDeletePackage = async () => {
 
 {deletingPackage && (
     <DeleteConfirmModal
-        title="Delete Package"
+        title="Deactivate Package"
         itemName={deletingPackage.name}
         onClose={() => setDeletingPackage(null)}
         onConfirm={handleDeletePackage}

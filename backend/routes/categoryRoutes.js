@@ -15,7 +15,7 @@ router.get(
 
             const result =await pool.query(
                 `SELECT *
-                FROM package_categoryies
+                FROM package_categories
                 ORDER BY display_order ASC, category_id ASC`
             );
 
@@ -58,7 +58,7 @@ router.get(
                 );
 
                 if(result.rows.length ===0){
-                    return res.status(400).json({
+                    return res.status(404).json({
                         message: "Category not found"
                     });
                 }
@@ -108,7 +108,7 @@ router.post(
             const result = await pool.query(
                 `INSERT INTO package_categories(
                 name,
-                trype_code,
+                type_code,
                 description,
                 display_order,
                 is_active
@@ -132,7 +132,7 @@ router.post(
         } catch (error) {
             console.error(error);
 
-            if(error.code = "23505") {
+            if(error.code === "23505") {
                 return res.status(409).json({
                     message: "Category name or type code already exisits"
                 });

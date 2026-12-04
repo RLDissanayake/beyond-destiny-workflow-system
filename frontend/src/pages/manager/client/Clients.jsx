@@ -155,6 +155,7 @@ export default function Clients() {
 
                 <button
                     type="button"
+                    onClick={() => navigate('/manager/projects/new')}
                     className="h-8 cursor-pointer rounded-md border border-[#3B3A63] bg-white px-4 text-xs font-semibold text-[#3B3A63] hover:bg-[#ece9e3]"
                 >
                     +New Project

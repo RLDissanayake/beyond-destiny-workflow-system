@@ -1,35 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FiSearch, FiCalendar, FiPlus, FiClipboard,
   FiUserCheck, FiAlertCircle,
 } from "react-icons/fi";
-
-// Tailwind v4 entry point scoped to the Manager Dashboard; Project pages remain unchanged.
 import "./manager-tailwind.css";
-
-// These files already worked in your previous Manager Dashboard.
-import project1 from "./project/assets/P001.jpeg";
-import project2 from "./project/assets/P002.jpeg";
-import project3 from "./project/assets/P003.jpeg";
-import project4 from "./project/assets/P004.jpeg";
-
-const projects = [
-  { id: "P001", name: "Inami & Dimuth Wedding", time: "9.00 AM - 6.00 PM", place: "Heritance Hotel Colombo", image: project1 },
-  { id: "P002", name: "Sanushki & Ridham Wedding", time: "9.00 AM - 6.00 PM", place: "Shangri-La Colombo", image: project2 },
-  { id: "P003", name: "Wendi & Sanuka Preeshoot", time: "4.00 PM - 6.00 PM", place: "PortCity Colombo", image: project3 },
-  { id: "P004", name: "Nethsarani & Lahiru Wedding", time: "8.00 AM - 5.00 PM", place: "Cinnamon Red Colombo", image: project4 },
-];
-
-// Illustrations in Figma are not included in the project's current assets.
-// To use exact Figma illustrations later, add the files under frontend/public/manager/:
-//   sahan.png, marshi.png, mevan.png. The initial letters remain as fallbacks.
-const team = [
-  { id: 1, name: "Sahan Fernando", role: "Lead Photographer", project: "Inami & Dimuth Wedding", action: "Started", status: "Online", avatar: "/manager/sahan.png", initials: "SF" },
-  { id: 2, name: "Marshi Perera", role: "Editor", project: "Sanushki & Ridma Wedding", action: "Started", status: "Online", avatar: "/manager/marshi.png", initials: "MP" },
-  { id: 3, name: "Mevan Weerasekara", role: "Album Designer", project: "Sanushki & Ridma Wedding", action: "Pending", status: "Away", avatar: "/manager/mevan.png", initials: "MW" },
-  { id: 4, name: "Marshi Perera", role: "Editor", project: "Sanushki & Ridma Wedding", action: "Started", status: "Away", avatar: "/manager/marshi.png", initials: "MP" },
-];
+import { getProjects, getTasks, getStaff } from '../../services/projectService';
+const localDate = value => value ? new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value)) : '';
 
 function SummaryCard({ title, value, detail, Icon, iconBg, iconText, dot }) {
   return (
@@ -63,10 +40,10 @@ function SectionPanel({ title, onViewAll, children, width }) {
 
 function TeamAvatar({ member }) {
   const [hasImageError, setHasImageError] = useState(false);
-  const online = member.status === "Online";
+  const online = member.status === "In Progress";
   return (
     <div className="relative h-[78px] w-[78px] shrink-0">
-      {hasImageError ? (
+      {hasImageError || !member.avatar ? (
         <div className="flex h-full w-full items-center justify-center rounded-full bg-[#DFD9E3] text-xl font-bold text-[#3B3A63]">
           {member.initials}
         </div>
@@ -84,8 +61,25 @@ export default function ManagerDashboard() {
   const [query, setQuery] = useState("");
   const [date, setDate] = useState("");
   const [showTeamModal, setShowTeamModal] = useState(false);
-  const filteredProjects = useMemo(() => projects.filter(p => `${p.name} ${p.place}`.toLowerCase().includes(query.toLowerCase())), [query]);
-  const filteredTeam = useMemo(() => team.filter(p => `${p.name} ${p.role} ${p.project}`.toLowerCase().includes(query.toLowerCase())), [query]);
+  const [projects, setProjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(()=>{
+    let ignore=false, busy=false;
+    async function load(){if(busy)return;busy=true;try{const [p,t,s]=await Promise.all([getProjects(),getTasks(),getStaff()]);if(!ignore){setProjects(p);setTasks(t);setStaff(s);setError('');}}catch(e){if(!ignore)setError(e.message);}finally{busy=false;if(!ignore)setLoading(false);}}
+    load();const timer=setInterval(load,10000);window.addEventListener('focus',load);return()=>{ignore=true;clearInterval(timer);window.removeEventListener('focus',load);};
+  },[]);
+  const selectedDate=date || localDate(new Date());
+  const activeProjects=projects.filter(p=>p.current_stage!=='Done & Dusted');
+  const displayProjects=activeProjects.filter(p=>!date || String(p.event_date).slice(0,10)===date).map(p=>({id:p.project_code,name:p.project_name,time:`Event: ${String(p.event_date||'').slice(0,10)} · ${p.current_stage||'Filtering'}`,place:p.location||'—'}));
+  const pending=tasks.filter(t=>t.status!=='Completed');
+  const overdue=pending.filter(t=>t.deadline&&new Date(t.deadline)<new Date());
+  const working=new Set(tasks.filter(t=>t.status==='In Progress').flatMap(t=>(t.assigned_staff||[]).map(s=>s.staff_id)));
+  const team=tasks.flatMap(t=>(t.assigned_staff||[]).map(s=>({id:`${t.task_id}-${s.staff_id}`,name:s.staff_name,role:s.job_role,project:t.project_name,action:t.task_type||t.title,status:t.status,initials:(s.staff_name||'?').split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase()})));
+  const filteredProjects=useMemo(()=>displayProjects.filter(p=>`${p.name} ${p.place}`.toLowerCase().includes(query.toLowerCase())),[displayProjects,query]);
+  const filteredTeam=useMemo(()=>team.filter(p=>`${p.name} ${p.role} ${p.project}`.toLowerCase().includes(query.toLowerCase())),[team,query]);
 
   return (
     <div className="w-full min-w-0 bg-[#FAF7F1] font-['Inter',sans-serif] text-[#3B3A63]">
@@ -106,19 +100,21 @@ export default function ManagerDashboard() {
           </div>
         </div>
     
+        {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+        {loading && <p className="mt-4 text-sm">Loading dashboard...</p>}
         <div className="mt-[38px] grid grid-cols-1 gap-[20px] sm:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard title="Today’s Projects" value="8" detail="4 In Progress" Icon={FiCalendar} iconBg="bg-[#CEB5E7]" iconText="text-[#8366A5]" dot="bg-[#3C95D0]" />
-          <SummaryCard title="Active Employees" value="10/20" detail="50% Online" Icon={FiUserCheck} iconBg="bg-[#A4DFB3]" iconText="text-[#3C8647]" dot="bg-[#70D548]" />
-          <SummaryCard title="Pending Task" value="3" detail="Next 7 Days" Icon={FiClipboard} iconBg="bg-[#F2D6AB]" iconText="text-[#BF914F]" dot="bg-[#555361]" />
-          <SummaryCard title="Overdue Task" value="12" detail="High Priority" Icon={FiAlertCircle} iconBg="bg-[#E8A5A5]" iconText="text-[#C04F4F]" dot="bg-[#E3444B]" />
+          <SummaryCard title="Active Projects" value={loading||error?'—':displayProjects.length} detail={date?`Event date: ${selectedDate}`:'Not yet delivered'} Icon={FiCalendar} iconBg="bg-[#CEB5E7]" iconText="text-[#8366A5]" dot="bg-[#3C95D0]" />
+          <SummaryCard title="Active Staff" value={loading||error?'—':staff.length} detail={`${working.size} Working on tasks`} Icon={FiUserCheck} iconBg="bg-[#A4DFB3]" iconText="text-[#3C8647]" dot="bg-[#70D548]" />
+          <SummaryCard title="Pending Tasks" value={loading||error?'—':pending.length} detail="Not completed" Icon={FiClipboard} iconBg="bg-[#F2D6AB]" iconText="text-[#BF914F]" dot="bg-[#555361]" />
+          <SummaryCard title="Overdue Tasks" value={loading||error?'—':overdue.length} detail="Past deadline" Icon={FiAlertCircle} iconBg="bg-[#E8A5A5]" iconText="text-[#C04F4F]" dot="bg-[#E3444B]" />
         </div>
     
         <div className="mt-[53px] grid grid-cols-1 gap-[16px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <SectionPanel title="Today’s Ongoing Projects" onViewAll={() => navigate("/projects")} width="w-full">
+          <SectionPanel title="Ongoing Projects" onViewAll={() => navigate("/manager/projects")} width="w-full">
             <div className="mt-[19px]">
               {filteredProjects.map((p) => (
-                <Link to={`/projects/${p.id}`} key={p.id} className="flex min-h-[141px] items-center gap-[27px] border-b border-[#D9D9D9] px-[5px] py-[15px] last:border-0 hover:bg-[#F3EEF5]">
-                  <img src={p.image} alt="" className="h-[95px] w-[95px] shrink-0 rounded-[5px] object-cover" />
+                <Link to={`/manager/projects/${p.id}`} key={p.id} className="flex min-h-[141px] items-center gap-[27px] border-b border-[#D9D9D9] px-[5px] py-[15px] last:border-0 hover:bg-[#F3EEF5]">
+                  <div className="grid h-[95px] w-[95px] shrink-0 place-items-center rounded-[5px] bg-[#DFD9E3]"><FiClipboard className="size-8"/></div>
                   <span className="min-w-0 text-[#3B3A63]">
                     <span className="block text-[15px] font-semibold leading-[22px]">{p.name}</span>
                     <span className="mt-[6px] block text-[14px] leading-[20px]">{p.time}</span>
@@ -130,7 +126,7 @@ export default function ManagerDashboard() {
             </div>
           </SectionPanel>
     
-          <SectionPanel title="Team Activity (Real Time)" onViewAll={() => setShowTeamModal(true)} width="w-full">
+          <SectionPanel title="Team Task Activity" onViewAll={() => setShowTeamModal(true)} width="w-full">
             <div className="mt-[19px]">
                 {filteredTeam.map((member) => (
                   <div key={member.id} className="flex min-h-[141px] items-center gap-[15px] border-b border-[#D9D9D9] px-[1px] py-[10px] last:border-0">
@@ -143,7 +139,7 @@ export default function ManagerDashboard() {
                       <p className="text-[14px] font-semibold leading-[20px]">{member.project}</p>
                       <p className="text-[13px] leading-[20px]">{member.action}</p>
                       <p className="mt-[8px] flex items-center gap-[7px] text-[14px]">
-                        <span className={`h-[12px] w-[12px] rounded-full ${member.status === "Online" ? "bg-[#70D548]" : "bg-[#F7B43C]"}`} />{member.status}
+                        <span className={`h-[12px] w-[12px] rounded-full ${member.status === "In Progress" ? "bg-[#70D548]" : "bg-[#F7B43C]"}`} />{member.status}
                       </p>
                     </div>
                   </div>
