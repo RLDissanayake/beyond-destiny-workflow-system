@@ -1,13 +1,14 @@
+
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FaUserCircle, FaIdBadge, FaUserCog, FaUserShield } from 'react-icons/fa'
 import photo from '../../assets/login-photo.jpg'
 
 const roles = [
-  { id: 'owner', label: 'Owner', icon: <FaUserCircle className="text-xl"/> },
-  { id: 'employee', label: 'Employee', icon: <FaIdBadge className="text-xl" /> },
+  { id: 'owner', label: 'Owner', icon: <FaUserCircle className="text-xl" /> },
+  { id: 'staff', label: 'Staff', icon: <FaIdBadge className="text-xl" /> },
   { id: 'manager', label: 'Manager', icon: <FaUserCog className="text-xl" /> },
-  { id: 'admin', label: 'Admin', icon: <FaUserShield className="text-xl"/> },
+  { id: 'admin', label: 'Admin', icon: <FaUserShield className="text-xl" /> },
 ]
 
 export default function Login() {
@@ -19,8 +20,10 @@ export default function Login() {
 
   const handleLogin = (e) => {
     e.preventDefault()
+
     if (!role) return setError('Please select your user type.')
     if (!email || !password) return setError('Please fill in all fields.')
+
     setError('')
     navigate(`/${role}`)
   }
@@ -47,12 +50,11 @@ export default function Login() {
               key={r.id}
               type="button"
               onClick={() => setRole(r.id)}
-              className={`flex h-25 cursor-pointer items-center justify-center gap-2.5 rounded-lg border-2 tracking-[2px] shadow-[0_3px_6px_rgba(0,0,0,0.25)] transition
-                ${
-                  role === r.id
-                    ? 'border-[#3b3659] bg-[#8d88ad] text-black'
-                    : 'border-transparent bg-[#b9b6c6] text-[#222] hover:bg-[#ACABBA]'
-                }`}
+              className={`flex h-25 cursor-pointer items-center justify-center gap-2.5 rounded-lg border-2 tracking-[2px] shadow-[0_3px_6px_rgba(0,0,0,0.25)] transition ${
+                role === r.id
+                  ? 'border-[#3b3659] bg-[#8d88ad] text-black'
+                  : 'border-transparent bg-[#b9b6c6] text-[#222] hover:bg-[#ACABBA]'
+              }`}
             >
               {r.icon}
               <span>{r.label}</span>
@@ -88,7 +90,11 @@ export default function Login() {
             </a>
           </div>
 
-          {error && <p className="mt-2.5 font-sans text-xs text-[#b00020]">{error}</p>}
+          {error && (
+            <p className="mt-2.5 font-sans text-xs text-[#b00020]">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -98,12 +104,17 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="mt-[30px] text-center text-xs font-['Crimson Text'] font-bold">Have an issue? Contact Admin.</p>
+        <p className="mt-[30px] text-center text-xs font-['Crimson Text'] font-bold">
+          Have an issue? Contact Admin.
+        </p>
       </div>
 
-      {/* Right side: photo */}
       <div className="sticky top-0 h-screen w-1/2 overflow-hidden max-[800px]:hidden">
-        <img src={photo} alt="Login" className="block h-full w-full object-cover object-center" />
+        <img
+          src={photo}
+          alt="Login"
+          className="block h-full w-full object-cover object-center"
+        />
       </div>
     </div>
   )
