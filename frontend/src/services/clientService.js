@@ -15,6 +15,8 @@ import {
   clients as mockClients,
 } from '../data/clients'
 
+import { getPackages } from './packageService'
+
 import {
   buildMockProfile,
 } from '../data/clientProfiles'
@@ -34,6 +36,181 @@ const USE_MOCK = true
 const BASE_URL =
   import.meta.env.VITE_API_URL ||
   'http://localhost:5000/api'
+
+  const STORAGE_KEY = 'beyond_destiny_clients'
+
+// Retrieve saved clients
+
+function loadClients() {
+    try {
+        const stored = localStorage.getItem(STORAGE_KEY)
+
+        if (stored) {
+            const parsed = JSON.parse(stored)
+
+            if (Array.isArray(parsed)) {
+                return parsed
+            }
+        }
+    } catch {
+        // Use original mock data
+    }
+
+    return structuredClone(mockClients)
+}
+
+// Save clients
+
+function saveClients(clients) {
+    localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(clients)
+    )
+}
+
+// ---- CREATE CLIENT ----
+
+export async function createClient(data) {
+
+    if (
+        !data.name?.trim() ||
+        !data.phone?.trim() ||
+        !data.email?.trim()
+    ) {
+        throw new Error(
+            'Client name, contact number and email are required.'
+        )
+    }
+
+    // ---- MOCK START ----
+
+    if (USE_MOCK) {
+
+        const clients = loadClients()
+
+        // Generate next client ID
+
+        const nextId = Math.max(
+            0,
+            ...clients.map(
+                (client) => Number(client.id) || 0
+            )
+        ) + 1
+
+        // Retrieve selected package
+
+        let selectedPackage = null
+
+        if (data.packageId) {
+
+            const packageData = await getPackages({
+                page: 1,
+                limit: 1000,
+            })
+
+            selectedPackage = packageData.packages.find(
+                (pkg) =>
+                    String(pkg.id) ===
+                    String(data.packageId) &&
+                    pkg.isActive &&
+                    pkg.eventType === data.eventType
+            )
+
+            if (!selectedPackage) {
+                throw new Error(
+                    'Please select a valid active package.'
+                )
+            }
+        }
+
+        // Identify package category
+
+        const categoryName =
+            selectedPackage?.categoryName || ''
+
+        const category = categoryName.toLowerCase()
+
+        const packageName =
+            selectedPackage?.name || ''
+
+        // Create new client
+
+        const newClient = {
+
+            id: String(nextId).padStart(3, '0'),
+
+            name: data.name.trim(),
+
+            phone: data.phone.trim(),
+
+            email: data.email.trim(),
+
+            photo: null,
+
+            eventType: data.eventType || '',
+
+            functionDate: data.functionDate || '',
+
+            session: data.session || '',
+
+            venue: data.venue?.trim() || '',
+
+            packageId: selectedPackage?.id ?? null,
+
+            packageName,
+
+            packageCategory: categoryName,
+
+            photography:
+                category.includes('photography')
+                    ? packageName
+                    : '—',
+
+            videography:
+                category.includes('videography')
+                    ? packageName
+                    : '—',
+
+            additionalDetails:
+                data.additionalDetails?.trim() || '',
+
+            createdAt: new Date().toISOString(),
+        }
+
+        // Save new client at the top of the list
+
+        saveClients([
+            newClient,
+            ...clients,
+        ])
+
+        return newClient
+    }
+
+    // ---- MOCK END ----
+
+    const response = await fetch(
+        `${BASE_URL}/clients`,
+        {
+            method: 'POST',
+
+            headers: {
+                'Content-Type': 'application/json',
+                ...authHeaders(),
+            },
+
+            body: JSON.stringify(data),
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error(
+            'Could not create client.'
+        )
+    }
+
+    return response.json()
+}
 
 
 function authHeaders() {
@@ -58,6 +235,7 @@ export async function getClients({
 
 
   if (USE_MOCK) {
+    const clients = loadClients()
     const query =
       search
         .trim()
@@ -65,7 +243,7 @@ export async function getClients({
 
     const filtered =
       query
-        ? mockClients.filter(
+        ? clients.filter(
             (client) =>
               [
                 client.id,
@@ -81,7 +259,7 @@ export async function getClients({
                     )
               )
           )
-        : mockClients
+        : clients
 
     const start =
       (page - 1) *

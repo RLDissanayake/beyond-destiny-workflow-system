@@ -6,335 +6,114 @@
 // 4. Delete src/data/tasks.js
 // 5. Delete mockWorkflowStore.js
 
-import {
-  MOCK_EMPLOYEES,
-  mockTasks,
-  PREREQUISITES,
-} from '../data/tasks'
+// TODO (when the backend is ready):
+//   1. Set USE_MOCK = false
+//   2. Delete the lines marked MOCK, and src/data/tasks.js
 
-import {
-  getMockTaskStatus,
-  saveMockTaskStatus,
-} from './mockWorkflowStore'
+import { mockTasks, PREREQUISITES, MOCK_STAFF } from '../data/tasks' // MOCK: remove later
 
-const USE_MOCK = true
-
-const BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  'http://localhost:5000/api'
-
-const MOCK_STAFF_KEY =
-  'bd_mock_staff_id'
-
+const USE_MOCK = true // MOCK: remove later
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 function authHeaders() {
-  const token =
-    localStorage.getItem(
-      'token'
-    )
-
-  return token
-    ? {
-        Authorization:
-          `Bearer ${token}`,
-      }
-    : {}
+  const token = localStorage.getItem('token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-
+// ---- MOCK START ----
 export function getMockStaffId() {
-  const saved =
-    localStorage.getItem(
-      MOCK_STAFF_KEY
-    )
+  return localStorage.getItem('mockStaffId') || 'e1'
+}
+export function setMockStaffId(id) {
+  localStorage.setItem('mockStaffId', id)
+}
 
-  if (
-    saved &&
-    MOCK_EMPLOYEES.some(
-      (employee) =>
-        employee.id === saved
-    )
-  ) {
-    return saved
-  }
 
-  return (
-    MOCK_EMPLOYEES[0]?.id ??
-    'e1'
+function withLockState(task) {
+  if (task.status !== 'not-started') return { ...task }
+
+  const rule = PREREQUISITES[task.taskType]
+  if (!rule) return { ...task }
+
+  const previous = mockTasks.find(
+    (t) => t.projectId === task.projectId && t.taskType === rule.type
   )
+  if (previous && previous.status !== 'completed') {
+    return { ...task, status: 'blocked', blockedReason: `Waiting for ${rule.label}` }
+  }
+  return { ...task }
 }
 
-export function setMockStaffId(
-  employeeId
-) {
-  localStorage.setItem(
-    MOCK_STAFF_KEY,
-    employeeId
-  )
+function withAssigneeName(task) {
+  const person = MOCK_STAFF.find((s) => s.id === task.assigneeId)
+  return { ...task, assigneeName: person ? person.name : '' }
 }
+// ---- MOCK END ----
 
-
-function normalizeStatus(status) {
-  const value =
-    String(status ?? '')
-      .trim()
-      .toLowerCase()
-      .replace(
-        /[\s_]+/g,
-        '-'
-      )
-
-  if (
-    value === 'completed' ||
-    value === 'complete' ||
-    value === 'done'
-  ) {
-    return 'completed'
+export async function getMyTasks() {
+  // ---- MOCK START ----
+  if (USE_MOCK) {
+    const me = getMockStaffId()
+    return mockTasks.filter((t) => t.assigneeId === me).map(withLockState)
   }
+  // ---- MOCK END ----
 
-  if (
-    value === 'in-progress' ||
-    value === 'progress' ||
-    value === 'started'
-  ) {
-    return 'in-progress'
-  }
-
-  return 'not-started'
+  const res = await fetch(`${BASE_URL}/tasks/my`, { headers: authHeaders() })
+  if (!res.ok) throw new Error('Could not load your tasks.')
+  return res.json() // array of tasks
 }
 
 
-
-function prerequisiteCompleted(
-  task
-) {
-  const rule =
-    PREREQUISITES[
-      task.taskType
-    ]
-
-
-  if (!rule) {
-    return true
+export async function updateTaskStatus(taskId, status) {
+  // ---- MOCK START ----
+  if (USE_MOCK) {
+    const task = mockTasks.find((t) => t.id === taskId)
+    if (withLockState(task).status === 'blocked') {
+      throw new Error('This task is locked until the previous stage is completed.')
+    }
+    task.status = status
+    if (status === 'completed') task.completedAt = new Date().toISOString().slice(0, 10)
+    return withLockState(task)
   }
+  // ---- MOCK END ----
 
-  const prerequisiteTask =
-    mockTasks.find(
-      (candidate) =>
-        candidate.projectId ===
-          task.projectId &&
-        candidate.taskType ===
-          rule.type
-    )
-
-
-  if (!prerequisiteTask) {
-    return true
-  }
-
-  return (
-    getMockTaskStatus(
-      prerequisiteTask
-    ) === 'completed'
-  )
+  const res = await fetch(`${BASE_URL}/tasks/${taskId}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ status }),
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.message || 'Could not update the task.')
+  return data 
 }
 
 
-function prepareMockTask(task) {
-  const storedStatus =
-    normalizeStatus(
-      getMockTaskStatus(task)
-    )
-
-  const blocked =
-    storedStatus ===
-      'not-started' &&
-    !prerequisiteCompleted(task)
-
-  return {
-    ...task,
-
-    status:
-      blocked
-        ? 'blocked'
-        : storedStatus,
-  }
-}
-
-
-export async function getMyTasks(
-  staffId = getMockStaffId()
-) {
-  // Support both:
-  // getMyTasks('e1')
-  // getMyTasks({ staffId: 'e1' })
-
-  const employeeId =
-    typeof staffId ===
-    'object'
-      ? staffId.staffId ||
-        staffId.employeeId ||
-        getMockStaffId()
-      : staffId
-
-
+export async function getAllTasks({ assigneeId = '' } = {}) {
+  // ---- MOCK START ----
   if (USE_MOCK) {
     return mockTasks
-      .filter(
-        (task) =>
-          task.assigneeId ===
-          employeeId
-      )
-      .map(
-        prepareMockTask
-      )
+      .filter((t) => !assigneeId || t.assigneeId === assigneeId)
+      .map(withLockState)
+      .map(withAssigneeName)
   }
+  // ---- MOCK END ----
 
-
-
-  const response =
-    await fetch(
-      `${BASE_URL}/tasks/my`,
-      {
-        headers:
-          authHeaders(),
-      }
-    )
-
-  if (!response.ok) {
-    throw new Error(
-      'Could not load tasks.'
-    )
-  }
-
-  return response.json()
+  const params = new URLSearchParams()
+  if (assigneeId) params.set('assigneeId', assigneeId)
+  const res = await fetch(`${BASE_URL}/tasks?${params}`, { headers: authHeaders() })
+  if (!res.ok) throw new Error('Could not load tasks.')
+  return res.json() // array of tasks, each with assigneeName
 }
 
 
-export async function updateTaskStatus(
-  taskId,
-  newStatus
-) {
-  const status =
-    normalizeStatus(
-      newStatus
-    )
-
-
-
+export async function getStaffList() {
+  // ---- MOCK START ----
   if (USE_MOCK) {
-    const task =
-      mockTasks.find(
-        (item) =>
-          String(item.id) ===
-          String(taskId)
-      )
-
-    if (!task) {
-      throw new Error(
-        'Task not found.'
-      )
-    }
-
-
-
-    if (
-      status !==
-        'not-started' &&
-      !prerequisiteCompleted(task)
-    ) {
-      const rule =
-        PREREQUISITES[
-          task.taskType
-        ]
-
-      throw new Error(
-        `Complete ${rule?.label ?? 'the previous task'} first.`
-      )
-    }
-
-
-    task.status = status
-
-    if (
-      status ===
-      'completed'
-    ) {
-      task.progress = 100
-
-      task.completedAt =
-        new Date()
-          .toISOString()
-          .slice(0, 10)
-    }
-
-    if (
-      status ===
-      'in-progress'
-    ) {
-      delete task.completedAt
-
-      if (
-        task.progress ==
-        null
-      ) {
-        task.progress = 0
-      }
-    }
-
-    if (
-      status ===
-      'not-started'
-    ) {
-      delete task.progress
-      delete task.completedAt
-    }
-
-
-
-    saveMockTaskStatus(
-      task.id,
-      status
-    )
-
-    return prepareMockTask(
-      task
-    )
+    return MOCK_STAFF.map((s) => ({ ...s }))
   }
+  // ---- MOCK END ----
 
-
-  const response =
-    await fetch(
-      `${BASE_URL}/tasks/${taskId}`,
-      {
-        method: 'PATCH',
-
-        headers: {
-          'Content-Type':
-            'application/json',
-
-          ...authHeaders(),
-        },
-
-        body: JSON.stringify({
-          status,
-        }),
-      }
-    )
-
-  const data =
-    await response
-      .json()
-      .catch(
-        () => null
-      )
-
-  if (!response.ok) {
-    throw new Error(
-      data?.message ||
-        'Could not update task.'
-    )
-  }
-
-  return data
+  const res = await fetch(`${BASE_URL}/staff`, { headers: authHeaders() })
+  if (!res.ok) throw new Error('Could not load the staff list.')
+  return res.json() 
 }

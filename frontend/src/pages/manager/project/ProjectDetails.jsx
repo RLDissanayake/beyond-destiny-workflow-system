@@ -263,15 +263,27 @@ export default function ProjectDetails({ review = false }) {
   const project = isNew ? draft : existing;
   const [form, setForm] = useState({ event: 'Wedding', date: '2026-07-30', location: 'Colombo', package: 'Basic Package' });
 
-  if (!project) return <div role="alert" className="py-20 text-center"><h2 className="mb-4 text-xl">Project not found</h2><button className={primaryButton} onClick={() => navigate('/projects')}>Back to Project</button></div>;
+  if (!project) return <div role="alert" className="py-20 text-center"><h2 className="mb-4 text-xl">Project not found</h2><button className={primaryButton} onClick={() => navigate('/manager/projects')}>Back to Project</button></div>;
   const linkedClient = clients.find((c) => c.id === project.clientId) || client;
   const notesKey = isNew ? `draft-${client.id}` : project.id;
   const mark = (changes) => { if (!isNew) updateProject(project.id, changes); };
 
   const saveNew = () => {
-    const id = addProject({ clientId: client.id, name: client.name, event: form.event, date: form.date, location: form.location, package: form.package, progress: 0, status: 'In Progress', photo: photos[`P${client.id}`] || '', services: ['Photography','Videography'] });
-    navigate(`/projects/${id}`);
-  };
+    const id = addProject({
+        clientId: client.id,
+        name: client.name,
+        event: form.event,
+        date: form.date,
+        location: form.location,
+        package: form.package,
+        progress: 0,
+        status: 'In Progress',
+        photo: photos[`P${client.id}`] || '',
+        services: ['Photography', 'Videography']
+    });
+
+    navigate(`/manager/projects/${id}`);
+};
 
   return <div className="space-y-5">
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"><SummaryCard project={project} client={linkedClient} onViewClient={() => notify('Client view will be connected to the team’s Client Management module.')}/><DeliveryCard project={project}/></div>
@@ -295,6 +307,6 @@ export default function ProjectDetails({ review = false }) {
       <ActionsPanel notify={notify}/>
       <NotesPanel projectId={notesKey}/>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/projects/new' : '/projects')}>← Back</button><div className="flex flex-wrap gap-3">{!review && !isNew && <button className={primaryButton} onClick={() => navigate(`/projects/${project.id}/done`)}>Review Project</button>}{!review && <button className={secondaryButton} onClick={() => notify('Your draft is saved in this browser.')}>Save As Draft</button>}{isNew && <button onClick={saveNew} className={primaryButton}>Create Project <AppIcon name="arrow" size={18}/></button>}{review && <button className={primaryButton} onClick={() => { updateProject(project.id, { status: 'Completed', progress: 100 }); navigate('/projects'); }}>Mark Completed <AppIcon name="check" size={17}/></button>}{review && <button className={secondaryButton} onClick={() => navigate(`/projects/${project.id}`)}>Edit Project</button>}</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/manager/projects/new' : '/manager/projects')}>← Back</button><div className="flex flex-wrap gap-3">{!review && !isNew && <button className={primaryButton} onClick={() => navigate(`/manager/projects/${project.id}/done`)}>Review Project</button>}{!review && <button className={secondaryButton} onClick={() => notify('Your draft is saved in this browser.')}>Save As Draft</button>}{isNew && <button onClick={saveNew} className={primaryButton}>Create Project <AppIcon name="arrow" size={18}/></button>}{review && <button className={primaryButton} onClick={() => { updateProject(project.id, { status: 'Completed', progress: 100 }); navigate('/manager/projects'); }}>Mark Completed <AppIcon name="check" size={17}/></button>}{review && <button className={secondaryButton} onClick={() => navigate(`/manager/projects/${project.id}`)}>Edit Project</button>}</div></div>
   </div>;
 }
