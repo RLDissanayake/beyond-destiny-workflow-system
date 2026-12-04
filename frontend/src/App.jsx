@@ -6,6 +6,7 @@ import ComingSoon from './components/ComingSoon'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 import ManagerDashboard from './pages/manager/ManagerDashboard'
 import Clients from './pages/manager/Clients'
+import ClientProfile from './pages/manager/ClientProfile'
 import StaffDashboard from './pages/staff/StaffDashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 
@@ -23,6 +24,7 @@ export default function App() {
       <Route path="/manager" element={<DashboardLayout role="manager" />}>
         <Route index element={<ManagerDashboard />} />
         <Route path="clients" element={<Clients />} />
+        <Route path="clients/:id" element={<ClientProfile canEdit />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>
 
