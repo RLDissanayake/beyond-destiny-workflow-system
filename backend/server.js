@@ -5,6 +5,10 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import authenticateToken from "./middleware/authMiddleware.js";
 import authorizeRoles from "./middleware/roleMiddleware.js";
+import clientRoutes from "./routes/clientRoutes.js";
+import packageRoutes from "./routes/packageRoutes.js";
+import categoryRoutes from "./routes/categoryRoutes.js";
+import addonRoutes from "./routes/addonRoutes.js";
 
 const app = express();
 
@@ -13,6 +17,10 @@ const PORT = 3000;
 app.use (cors());
 app.use(express.json());
 
+app.use ("/api/clients", clientRoutes);
+app.use("/api/packages", packageRoutes);
+app.use("api/categories", categoryRoutes);
+app.use("/api/addons", addonRoutes);
 
 app.get("/api/health" ,(req,res) =>{
     res.send("Backend is WORKING");
