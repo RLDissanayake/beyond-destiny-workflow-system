@@ -1,0 +1,11 @@
+/* Tailwind CSS v4 — Project Management module.
+   Only utilities and theme are imported, avoiding a global Preflight reset
+   of teammate pages. All component styling is in Tailwind utility classes. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities);
+@source './ProjectLayout.jsx';
+@source './ProjectList.jsx';
+@source './NewProject.jsx';
+@source './ProjectDetails.jsx';
+@source './DoneProject.jsx';

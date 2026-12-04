@@ -5,6 +5,14 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import authenticateToken from "./middleware/authMiddleware.js";
 import authorizeRoles from "./middleware/roleMiddleware.js";
+import clientRoutes from "./routes/clientRoutes.js";
+import packageRoutes from "./routes/packageRoutes.js";
+import categoryRoutes from "./routes/categoryRoutes.js";
+import addonRoutes from "./routes/addonRoutes.js";
+import projectRoutes from "./routes/projectRoutes.js";
+import staffRoutes from "./routes/staffRoutes.js";
+import taskTypeRoutes from "./routes/taskTypeRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js";
 
 const app = express();
 
@@ -12,6 +20,15 @@ const PORT = 3000;
 
 app.use (cors());
 app.use(express.json());
+
+app.use ("/api/clients", clientRoutes);
+app.use("/api/packages", packageRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/addons", addonRoutes);
+app.use("/api/projects", projectRoutes);
+app.use("/api/staff", staffRoutes);
+app.use("/api/task-types", taskTypeRoutes);
+app.use("/api/tasks", taskRoutes);
 
 
 app.get("/api/health" ,(req,res) =>{
