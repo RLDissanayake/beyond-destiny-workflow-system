@@ -4,8 +4,8 @@ import { Routes, Route, Navigate } from "react-router-dom";
 // Authentication and shared layout
 import Login from "./pages/login/Login";
 import DashboardLayout from "./components/layout/DashboardLayout";
-import ComingSoon from "./components/ComingSoon";
-import ProtectedRoute from "./components/ProtectedRoute";
+import ComingSoon from "./components/common/ComingSoon";
+import ProtectedRoute from "./components/common/ProtectedRoute";
 
 // Owner
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
@@ -13,10 +13,10 @@ import OwnerDashboard from "./pages/owner/OwnerDashboard";
 // Manager
 import ManagerDashboard from "./pages/manager/ManagerDashboard";
 import ManagerTaskBoard from "./pages/manager/ManagerTaskBoard";
-import PackageCategories from "./pages/manager/PackageCategories";
-import Packages from "./pages/manager/Packages";
-import AddOns from "./pages/manager/AddOns";
-import Status from "./pages/manager/Status";
+import PackageCategories from "./pages/manager/project/PackageCategories";
+import Packages from "./pages/manager/project/Packages";
+import AddOns from "./pages/manager/project/AddOns";
+import Status from "./pages/manager/project/Status";
 import ManagerProfile from "./pages/manager/managerProfile";
 
 // Client Management
@@ -32,10 +32,10 @@ import DoneProject from "./pages/manager/project/DoneProject";
 
 // Staff
 import StaffLayout from "./pages/manager/staff/StaffLayout";
-import StaffDashboard from "./pages/admin/staff/StaffDashboard";
+import StaffDashboard from "./pages/staff/StaffDashboard";
 import StaffProfile from "./pages/manager/staff/StaffProfile";
 import StaffTasks from "./pages/manager/staff/StaffTasks";
-import StaffTaskBoard from "./pages/admin/staff/StaffTaskBoard";
+import StaffTaskBoard from "./pages/staff/StaffTaskBoard";
 
 // Administrator
 import AdminDashboard from "./pages/admin/AdminDashboard";

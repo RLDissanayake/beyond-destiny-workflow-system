@@ -10,10 +10,10 @@ import {
     updateStatusActive,
     deleteStatus,
 
-} from '../../services/statusService'
+} from '../../../services/statusService'
 
-import AddStatusModal from '../../components/manager/AddStatusModal'
-import DeleteConfirmModal from '../../components/common/DeleteConfirmModal'
+import AddStatusModal from '../../../components/manager/AddStatusModal'
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal'
 
 const COLS =
     'grid-cols-[1.4fr_0.8fr_2fr_0.7fr_0.7fr]'
