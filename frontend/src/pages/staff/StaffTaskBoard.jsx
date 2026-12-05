@@ -7,6 +7,7 @@ import {
     setMockStaffId, // MOCK: remove later
 } from '../../services/taskService'
 import { MOCK_STAFF } from '../../data/tasks' // MOCK: remove later
+import TaskDetailsModal from '../../components/common/TaskDetailsModal'
 
 const PRIORITY_STYLES = {
     High: 'bg-[#D34646]/20 text-[#D34646]',
@@ -39,10 +40,19 @@ function isOverdue(task) {
 }
 
 function sortTasks(key, list) {
+
     if (key === 'completed') {
-        return [...list].sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+        return [...list].sort((a, b) =>
+            (b.completedAt || '').localeCompare(a.completedAt || '')
+        )
     }
-    return [...list].sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+
+    return [...list].sort((a, b) =>
+        (a.dueDate || '9999-12-31').localeCompare(
+            b.dueDate || '9999-12-31'
+        )
+    )
+
 }
 
 function Thumb({ photo, name }) {
@@ -63,26 +73,58 @@ function Thumb({ photo, name }) {
     )
 }
 
-function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEnd }) {
+function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEnd,onClick }) {
     const overdue = isOverdue(task)
     const done = task.status === 'completed'
     const draggable = Boolean(MOVES[task.status]) && !busy
+    const canOpenDetails =
+    task.status === 'blocked' ||
+    task.status === 'in-progress'
 
     return (
         <article
-            draggable={draggable}
-            onDragStart={(e) => {
-                e.dataTransfer.effectAllowed = 'move'
-                e.dataTransfer.setData('text/plain', task.id)
-                onDragStart()
-        }}
-        onDragEnd={onDragEnd}
-        className={`rounded-md bg-[#fcfaf5] p-4 shadow-[0_4px_8px_rgba(0,0,0,0.18)] transition ${
-        draggable ? 'cursor-grab active:cursor-grabbing' : ''
-        } ${task.status === 'blocked' ? 'cursor-not-allowed' : ''} ${
+    draggable={draggable}
+
+    role={canOpenDetails ? 'button' : undefined}
+
+    tabIndex={canOpenDetails ? 0 : undefined}
+
+    onClick={() => {
+        if (canOpenDetails && !dragging && !busy) {
+            onClick(task)
+        }
+    }}
+
+    onKeyDown={(e) => {
+        if (
+            canOpenDetails &&
+            !dragging &&
+            !busy &&
+            (e.key === 'Enter' || e.key === ' ')
+        ) {
+            e.preventDefault()
+            onClick(task)
+        }
+    }}
+
+    onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', task.id)
+        onDragStart()
+    }}
+
+    onDragEnd={onDragEnd}
+
+    className={`rounded-md bg-[#fcfaf5] p-4 shadow-[0_4px_8px_rgba(0,0,0,0.18)] transition ${
+        canOpenDetails
+            ? 'cursor-pointer'
+            : draggable
+                ? 'cursor-grab active:cursor-grabbing'
+                : ''
+    } ${
         dragging || busy ? 'opacity-40' : ''
     }`}
-    >
+>
         <div className="flex items-start justify-between gap-2">
         <h4 className="text-sm font-bold text-black">{task.taskType}</h4>
         {done ? (
@@ -150,6 +192,7 @@ function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEn
 
 export default function TaskBoard() {
     const [tasks, setTasks] = useState([])
+    const [selectedTask, setSelectedTask] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [busyId, setBusyId] = useState(null)
@@ -285,6 +328,7 @@ export default function TaskBoard() {
                     dragging={dragging?.id === task.id}
                     onDragStart={() => setDragging(task)}
                     onDragEnd={endDrag}
+                    onClick={(task) => setSelectedTask(task)}
                     />
                     ))}
                 </div>
@@ -293,6 +337,15 @@ export default function TaskBoard() {
         })}
         </div>
     )}
+
+    {selectedTask && (
+        <TaskDetailsModal
+            key={selectedTask.id}
+            taskId={selectedTask.id}
+            onClose={() => setSelectedTask(null)}
+        />
+    )}
+
     </div>
 )
 }

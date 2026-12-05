@@ -558,4 +558,117 @@ export async function updateTask(id, data) {
 
 }
 
+// Get task details and workflow dependencies
+
+export async function getTaskDetails(taskId) {
+
+    // ---- MOCK START ----
+
+    if (USE_MOCK) {
+
+        const tasks = loadTasks()
+
+        const selectedTask = tasks.find(
+            (task) => String(task.id) === String(taskId)
+        )
+
+        if (!selectedTask) {
+            throw new Error('Task not found.')
+        }
+
+        const currentTask = withAssigneeName(
+            withLockState(selectedTask, tasks)
+        )
+
+        const rule = PREREQUISITES[selectedTask.taskType]
+
+        const previousTask =
+            selectedTask.projectId && rule
+                ? tasks.find(
+                    (task) =>
+                        task.projectId === selectedTask.projectId &&
+                        task.taskType === rule.type
+                )
+                : null
+
+        const stageOrder = [
+            'Filtering',
+            'Photo Selection',
+            'Editing',
+            'Photo Retouching',
+            'Album Design',
+        ]
+
+        const projectTasks = selectedTask.projectId
+            ? tasks.filter(
+                (task) =>
+                    task.projectId === selectedTask.projectId
+            )
+            : [selectedTask]
+
+        const workflowTasks = projectTasks
+            .filter((task) =>
+                stageOrder.includes(task.taskType)
+            )
+            .sort(
+                (a, b) =>
+                    stageOrder.indexOf(a.taskType) -
+                    stageOrder.indexOf(b.taskType)
+            )
+
+        const workflow = (
+            workflowTasks.some(
+                (task) => task.id === selectedTask.id
+            )
+                ? workflowTasks
+                : projectTasks
+        ).map((task) =>
+            withAssigneeName(
+                withLockState(task, tasks)
+            )
+        )
+
+        return {
+            task: currentTask,
+
+            previousTask: previousTask
+                ? withAssigneeName(
+                    withLockState(previousTask, tasks)
+                )
+                : null,
+
+            workflow,
+
+            taskPosition:
+                workflow.findIndex(
+                    (task) => task.id === selectedTask.id
+                ) + 1,
+
+            totalTasks: workflow.length,
+
+            progress:
+                currentTask.status === 'completed'
+                    ? 100
+                    : currentTask.progress ?? 0,
+        }
+
+    }
+
+    // ---- MOCK END ----
+
+    const response = await fetch(
+        `${BASE_URL}/tasks/${encodeURIComponent(taskId)}/details`,
+        {
+            headers: authHeaders(),
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error('Could not load task details.')
+    }
+
+    return response.json()
+
+}
+
 

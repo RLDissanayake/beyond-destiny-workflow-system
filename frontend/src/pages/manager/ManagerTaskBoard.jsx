@@ -3,6 +3,7 @@ import {
     MdCalendarMonth, MdLock, MdPlayCircleOutline, MdAutorenew, MdKeyboardArrowDown,
 } from 'react-icons/md'
 import { getAllTasks, getStaffList } from '../../services/taskService'
+import TaskDetailsModal from '../../components/common/TaskDetailsModal'
 
 const PREVIEW_COUNT = 4 
 
@@ -19,22 +20,49 @@ const COLUMNS = [
 ]
 
 function formatDate(iso) {
-    return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    })
+
+    if (!iso) return 'No due date'
+
+    return new Date(`${iso}T00:00:00`).toLocaleDateString(
+        'en-GB',
+        {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }
+    )
+
 }
 
 function isOverdue(task) {
-    return task.status !== 'completed' && new Date(`${task.dueDate}T23:59:59`) < new Date()
+
+    if (!task.dueDate) return false
+
+    return (
+        task.status !== 'completed' &&
+        new Date(`${task.dueDate}T23:59:59`) < new Date()
+    )
+
 }
 
 function sortTasks(key, list) {
+
     if (key === 'completed') {
-        return [...list].sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+
+        return [...list].sort((a, b) =>
+            (b.completedAt || '').localeCompare(
+                a.completedAt || ''
+            )
+        )
+
     }
-    return [...list].sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+
+    return [...list].sort((a, b) =>
+        (a.dueDate || '9999-12-31').localeCompare(
+            b.dueDate || '9999-12-31'
+        )
+    )
+
 }
 
 function Thumb({ photo, name }) {
@@ -49,17 +77,50 @@ function Thumb({ photo, name }) {
 }
 
 
-function TaskCard({ task, position, total }) {
+function TaskCard({ task, position, total, onClick }) {
+
     const overdue = isOverdue(task)
+
     const done = task.status === 'completed'
+
+    const canOpenDetails =
+        task.status === 'blocked' ||
+        task.status === 'in-progress'
 
     return (
         <article
-            title={task.assigneeName ? `Assigned to ${task.assigneeName}` : undefined}
-            className="rounded-md bg-[#fcfaf5] p-4 shadow-[0_4px_8px_rgba(0,0,0,0.18)]"
-        >
+    title={
+        task.assigneeName
+            ? `Assigned to ${task.assigneeName}`
+            : undefined
+    }
+
+    role={canOpenDetails ? 'button' : undefined}
+
+    tabIndex={canOpenDetails ? 0 : undefined}
+
+    onClick={() => {
+        if (canOpenDetails) {
+            onClick(task)
+        }
+    }}
+
+    onKeyDown={(e) => {
+        if (
+            canOpenDetails &&
+            (e.key === 'Enter' || e.key === ' ')
+        ) {
+            e.preventDefault()
+            onClick(task)
+        }
+    }}
+
+    className={`rounded-md bg-[#fcfaf5] p-4 shadow-[0_4px_8px_rgba(0,0,0,0.18)] ${
+        canOpenDetails ? 'cursor-pointer' : ''
+    }`}
+>
         <div className="flex items-start justify-between gap-2">
-            <h4 className="text-sm font-bold text-black">{task.taskType}</h4>
+            <h4 className="text-sm font-bold text-black">{task.title || task.taskType}</h4>
             {done ? (
                 <span className="rounded-full bg-[#76D23D]/20 px-3 py-0.5 text-[10px] font-bold text-[#2d8a38]">
                     Completed
@@ -125,6 +186,7 @@ function TaskCard({ task, position, total }) {
 
 export default function ManagerTaskBoard() {
   const [tasks, setTasks] = useState([])
+  const [selectedTask, setSelectedTask] = useState(null)
   const [staff, setStaff] = useState([])
   const [assigneeId, setAssigneeId] = useState('') // '' means All Employees
   const [loading, setLoading] = useState(true)
@@ -224,8 +286,14 @@ export default function ManagerTaskBoard() {
                     <p className="py-6 text-center text-xs text-[#3d3b66]/60">No tasks here.</p>
                   )}
                   {visible.map((task, i) => (
-                    <TaskCard key={task.id} task={task} position={i + 1} total={items.length} />
-                  ))}
+    <TaskCard
+        key={task.id}
+        task={task}
+        position={i + 1}
+        total={items.length}
+        onClick={(task) => setSelectedTask(task)}
+    />
+))}
                 </div>
 
                 {items.length > PREVIEW_COUNT && (
@@ -244,6 +312,17 @@ export default function ManagerTaskBoard() {
           })}
         </div>
       )}
+
+      {selectedTask && (
+
+          <TaskDetailsModal
+              key={selectedTask.id}
+              taskId={selectedTask.id}
+              onClose={() => setSelectedTask(null)}
+          />
+
+      )}
+
     </div>
   )
 }
