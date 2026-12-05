@@ -1,0 +1,9 @@
+/* Tailwind CSS v4 for the staff module. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities);
+@source './StaffLayout.jsx';
+@source './StaffDashboard.jsx';
+@source './StaffProfile.jsx';
+
+@source './StaffTasks.jsx';

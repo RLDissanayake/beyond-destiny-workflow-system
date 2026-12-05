@@ -1,0 +1,7 @@
+import { api,paginate,dateOnly,price } from './managerApi';
+const map = r => ({id:r.package_id,categoryId:r.category_id,categoryName:r.category_name || '',categoryActive:r.category_active ?? true,eventType:r.event_type,name:r.name,basePrice:Number(r.base_price),description:r.description || '',inclusions:r.inclusions || '',displayOrder:r.display_order,isRecommended:r.is_recommended,isActive:r.is_active,items:r.items || [],variants:r.variants || [],createdAt:dateOnly(r.created_at)});
+const payload = d => ({category_id:Number(d.categoryId),event_type:d.eventType,name:d.name?.trim(),base_price:price(d.basePrice),description:d.description?.trim() || null,inclusions:d.inclusions ?? null,display_order:Number(d.displayOrder),is_recommended:d.isRecommended ?? false,is_active:d.isActive ?? true,items:d.items ?? [],variants:d.variants ?? []});
+export async function getPackages(options) { return paginate((await api('/packages')).map(map),options,'packages',['name','categoryName','eventType']); }
+export async function createPackage(d) { const {package:r} = await api('/packages','POST',payload(d)); return map(await api(`/packages/${r.package_id}`)); }
+export async function updatePackage(id,d) { const old = map(await api(`/packages/${id}`)); await api(`/packages/${id}`,'PUT',payload({...old,...d})); return map(await api(`/packages/${id}`)); }
+export async function deletePackage(id) { await api(`/packages/${id}`,'DELETE'); return {success:true}; }
