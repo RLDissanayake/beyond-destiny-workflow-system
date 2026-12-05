@@ -122,48 +122,49 @@ const eventTypes = Array.from(
 
         if (saving) return
 
-        if (!form.groomName.trim() || (form.eventType === 'Wedding' && !form.brideName.trim())) {
-            setError('Enter the client name and both names for a wedding.')
+        const fields = new FormData(e.currentTarget)
+        const data = Object.fromEntries(
+            Object.keys(form).map((key) => [key, String(fields.get(key) ?? '').trim()])
+        )
+
+        setForm(data)
+
+        const requiredFields = [
+            ['groomName', 'Groom / Client Name'],
+            ...(data.eventType === 'Wedding' ? [['brideName', 'Bride Name']] : []),
+            ['phone', 'Contact Number'],
+            ['email', 'Email Address'],
+            ['eventType', 'Event Type'],
+            ['functionDate', 'Function Date'],
+            ['packageId', 'Selected Package'],
+        ]
+
+        const missing = requiredFields.filter(([key]) => !data[key]).map(([, label]) => label)
+
+        if (missing.length) {
+            setError(`Please complete: ${missing.join(', ')}.`)
             return
         }
 
-        if (!form.phone.trim()) {
-            setError('Contact number is required.')
+        const packageId = Number(data.packageId)
+
+        if (!Number.isSafeInteger(packageId) || packageId <= 0 || !packages.some((pkg) => Number(pkg.id) === packageId && pkg.eventType === data.eventType)) {
+            setError('Select a valid package for the selected event type.')
             return
         }
 
-        if (!form.eventType || !form.functionDate || !form.packageId) {
-            setError('Select event type, function date and package.')
-            return
-        }
         setSaving(true)
         setError('')
 
         try {
-            await onSave({
-                ...form,
-                groomName: form.groomName.trim(),
-                brideName: form.brideName.trim(),
-                phone: form.phone.trim(),
-                email: form.email.trim(),
-                venue: form.venue.trim(),
-                additionalDetails:
-                    form.additionalDetails.trim(),
-
-                packageId: form.packageId
-                    ? Number(form.packageId)
-                    : null,
-            })
-
+            await onSave({ ...data, packageId })
         } catch (err) {
-            setError(
-                err.message || 'Could not create client.'
-            )
-
+            setError(err.message || 'Could not save client.')
         } finally {
             setSaving(false)
         }
     }
+
 
     return createPortal(
     <div

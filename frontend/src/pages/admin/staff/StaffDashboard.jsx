@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiCalendar, FiSearch, FiClipboard, FiPlayCircle, FiCheckSquare, FiAlertCircle, FiClock, FiArrowRight } from 'react-icons/fi';
-import { photos } from '../project/projectData';
+import { photos } from '../../manager/project/projectData';
 
 // Frontend demonstration values matching the approved Figma dashboard.
 const stats = [

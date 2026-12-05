@@ -17,6 +17,7 @@ import PackageCategories from "./pages/manager/PackageCategories";
 import Packages from "./pages/manager/Packages";
 import AddOns from "./pages/manager/AddOns";
 import Status from "./pages/manager/Status";
+import ManagerProfile from "./pages/manager/managerProfile";
 
 // Client Management
 import Clients from "./pages/manager/client/Clients";
@@ -31,10 +32,10 @@ import DoneProject from "./pages/manager/project/DoneProject";
 
 // Staff
 import StaffLayout from "./pages/manager/staff/StaffLayout";
-import StaffDashboard from "./pages/manager/staff/StaffDashboard";
+import StaffDashboard from "./pages/admin/staff/StaffDashboard";
 import StaffProfile from "./pages/manager/staff/StaffProfile";
 import StaffTasks from "./pages/manager/staff/StaffTasks";
-import StaffTaskBoard from "./pages/manager/staff/StaffTaskBoard";
+import StaffTaskBoard from "./pages/admin/staff/StaffTaskBoard";
 
 // Administrator
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -67,6 +68,10 @@ export default function App() {
                 }
             >
                 <Route index element={<ManagerDashboard />} />
+
+                
+                <Route path="profile" element={<ManagerProfile />} />
+
 
                 {/* Clients */}
 
