@@ -46,7 +46,7 @@ export default function OngoingTaskDetails({
             <div className="mb-6 flex items-center justify-between">
 
                 <h3 className="text-base font-bold">
-                    Task Progress
+                    Production Workflow Progress
                 </h3>
 
                 <span className="text-base font-bold">
@@ -57,7 +57,7 @@ export default function OngoingTaskDetails({
 
             <div
                 role="progressbar"
-                aria-label="Task progress"
+                aria-label="Production workflow progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progressValue}

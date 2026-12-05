@@ -52,10 +52,20 @@ export async function createAssignedTask(db, projectId, data, userId) {
     }
 
     const typeResult = await db.query(
-        `SELECT * FROM task_types WHERE task_type_id = $1`,
-        [task_type_id]
-    );
-    if (!typeResult.rows.length) fail(404, "Task type not found.");
+    `SELECT *
+     FROM task_types
+     WHERE task_type_id = $1
+     FOR SHARE`,
+    [task_type_id]
+);
+
+if (!typeResult.rows.length) {
+    fail(404, "Task type not found.");
+}
+
+if (!typeResult.rows[0].is_active) {
+    fail(409, "This task type is inactive.");
+}
 
     assertTaskCanBeAdded(projectResult.rows[0].current_stage, typeResult.rows[0].type_name);
 

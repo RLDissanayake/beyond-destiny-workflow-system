@@ -10,7 +10,8 @@ export default function TaskProjectDetails({
     previousTask,
 }) {
 
-    const isBlocked = task.status === 'blocked'
+    const isBlocked =
+    task.isBlocked || task.status === 'blocked'
 
     const previousCompleted =
         previousTask?.status === 'completed'
@@ -70,7 +71,7 @@ export default function TaskProjectDetails({
                     <span>Project ID</span>
 
                     <span>
-                        {task.projectId || '—'}
+                        {task.projectCode || task.projectId || '—'}
                     </span>
 
                 </div>
@@ -103,8 +104,7 @@ export default function TaskProjectDetails({
 
                         <p className="mt-4 text-center text-[9px] leading-relaxed text-gray-500">
 
-                            This task will be available after
-                            the previous task is completed.
+                           {task.blockedReason ||'Complete the prerequisite stage first.'}
 
                         </p>
 
@@ -119,17 +119,16 @@ export default function TaskProjectDetails({
                             <MdCheckCircle className="shrink-0 text-xl" />
 
                             <span>
-                                Previous task completed
+                                Previous stage completed
                             </span>
 
                         </div>
 
                         <p className="mt-3 text-center text-[9px] leading-relaxed text-gray-500">
 
-                            {previousTask.taskType} has been
-                            completed by{' '}
-                            {previousTask.assigneeName ||
-                                'Unknown staff member'}.
+                            {previousTask.taskType} completed.
+Assigned staff: {' '}
+{previousTask.assigneeName || 'Not available'}.
 
                         </p>
 
@@ -138,10 +137,9 @@ export default function TaskProjectDetails({
                 ) : (
 
                     <p className="text-center text-xs text-gray-500">
-
-                        {previousTask
-                            ? 'Previous task not completed'
-                            : 'No previous task recorded'}
+{previousTask
+    ? 'Previous stage not completed'
+    : 'No prerequisite stage'}
 
                     </p>
 

@@ -263,7 +263,7 @@ function ChecklistBox({
               <button
                 type="button"
                 disabled={
-                  !editing
+                  !canEdit || !editing
                 }
                 onClick={() =>
                   onToggleItem(
@@ -419,6 +419,7 @@ function ChecklistBox({
 
 export default function ClientProfile({
   canEdit = false,
+  basePath = '/manager',
 }) {
   const { id } =
     useParams()
@@ -588,6 +589,7 @@ export default function ClientProfile({
     boxKey,
     itemId
   ) {
+    if (!canEdit) return
 
     setManagerDraft(
       (current) => ({
@@ -615,6 +617,7 @@ export default function ClientProfile({
   function startManagerEdit(
     boxKey
   ) {
+    if (!canEdit) return
     setEditBackup(
       JSON.parse(
         JSON.stringify(
@@ -662,6 +665,7 @@ export default function ClientProfile({
   }
 
   async function saveManagerChecklist() {
+    if (!canEdit) return
     try {
       setSaving(
         true
@@ -721,7 +725,7 @@ export default function ClientProfile({
     <div className="flex flex-col gap-5">
       {profile.projects.length > 1 && <label className="text-sm">Project <select className="ml-2 rounded border p-2" value={String(profile.projectDbId)} onChange={e=>setProjectChoice(e.target.value)}>{profile.projects.map(p=><option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}</select></label>}
       {!profile.projectDbId && <p className="text-sm">No project created for this client yet.</p>}
-      {editClient && <AddClientModal client={profile.client} onClose={()=>setEditClient(false)} onSave={async data=>{await updateClient(id,data);setEditClient(false);setReload(n=>n+1);}} />}
+      {canEdit && editClient && <AddClientModal client={profile.client} onClose={()=>setEditClient(false)} onSave={async data=>{await updateClient(id,data);setEditClient(false);setReload(n=>n+1);}} />}
 
 
       <section
@@ -768,7 +772,7 @@ export default function ClientProfile({
 
               <button
                 type="button"
-                onClick={()=>navigate('/manager/clients')}
+                onClick={()=>navigate(`${basePath}/clients`)}
                 className="flex h-7 cursor-pointer items-center gap-1.5 rounded border border-[#3d3b66] px-3 text-[11px] font-semibold text-[#3d3b66] hover:bg-[#ece9e3]"
               >
                 <MdVisibility />
@@ -1061,7 +1065,7 @@ export default function ClientProfile({
       )}
 
 
-      <p className="text-xs text-[#3d3b66]">Checklist records are separate from final stage verification. {profile.projectDbId && <button className="underline" onClick={()=>navigate(`/manager/projects/${profile.projectId}`)}>Open Project for verification</button>}</p>
+      <p className="text-xs text-[#3d3b66]">Checklist records are separate from final stage verification. {profile.projectDbId && <button className="underline" onClick={()=>navigate(`${basePath}/projects/${profile.projectId}`)}>{canEdit ? 'Open Project for verification' : 'View Project'}</button>}</p>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
         {CHECKLIST_BOXES.map(
           (box) => {

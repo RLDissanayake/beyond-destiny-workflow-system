@@ -1,66 +1,129 @@
+
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
 import {
-    MdPersonOutline,MdGroups,MdManageAccounts,MdAdminPanelSettings,MdBadge,MdArrowBack,MdInfoOutline,MdLockOutline,
+    useNavigate,
+    useParams,
+    useSearchParams
+} from 'react-router-dom'
+
+import {
+    MdPersonOutline,
+    MdGroups,
+    MdManageAccounts,
+    MdAdminPanelSettings,
+    MdBadge,
+    MdArrowBack,
+    MdInfoOutline,
+    MdLockOutline,
+    MdEdit,
+    MdSave,
+    MdClose
 } from 'react-icons/md'
 
-import { getRoleById } from '../../services/roleService'
+import {
+    getRoleById,
+    updateRole
+} from '../../services/roleService'
 
 const ROLE_ICONS = {
     owner: MdPersonOutline,
     staff: MdGroups,
     manager: MdManageAccounts,
     admin: MdAdminPanelSettings,
-    custom: MdBadge,
+    custom: MdBadge
 }
 
-const PERMISSION_MODULES = [
-    { key: 'dashboard', label: 'Dashboard' },
-    { key: 'clients', label: 'Clients' },
-    { key: 'projects', label: 'Projects' },
-    { key: 'tasks', label: 'Tasks' },
-    { key: 'staff', label: 'Staff' },
-    { key: 'feedback', label: 'Feedback' },
-    { key: 'deliverables', label: 'Deliverables' },
-    { key: 'users', label: 'Users' },
-    { key: 'roles', label: 'Roles' },
-    { key: 'settings', label: 'Settings' },
-    { key: 'profile', label: 'Profile' },
+const MODULE_ORDER = [
+    'dashboard',
+    'clients',
+    'projects',
+    'tasks',
+    'staff',
+    'feedback',
+    'deliverables',
+    'users',
+    'roles',
+    'settings',
+    'profile'
 ]
+
+function formatModuleName(name) {
+
+    return name
+        .replace(/[-_]/g, ' ')
+        .replace(/\b\w/g, letter => letter.toUpperCase())
+}
+
+function createDraft(role) {
+
+    return {
+        name: role.name,
+        summary: role.summary ?? '',
+        description: role.description ?? '',
+        permissions: structuredClone(role.permissions ?? {})
+    }
+}
 
 export default function RoleDetails() {
 
     const navigate = useNavigate()
-
     const { roleId } = useParams()
+    const [searchParams, setSearchParams] = useSearchParams()
+
+    const editing = searchParams.get('edit') === '1'
 
     const [role, setRole] = useState(null)
+    const [draft, setDraft] = useState(null)
+
     const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+
     const [error, setError] = useState('')
+    const [saveError, setSaveError] = useState('')
+    const [success, setSuccess] = useState('')
 
     useEffect(() => {
+
         let ignore = false
 
-        getRoleById(roleId)
-            .then((data) => {
+        const loadRole = async () => {
+
+            setLoading(true)
+            setError('')
+            setSaveError('')
+            setSuccess('')
+            setRole(null)
+            setDraft(null)
+
+            try {
+
+                const data = await getRoleById(roleId)
+                const roleData = data?.role ?? data
+
                 if (ignore) return
 
-                setRole(data)
-                setError('')
-            })
-            
-            .catch((err) => {
-                if (!ignore) {
-                    setError(err.message)
-                    setRole(null)
+                if (!roleData?.name) {
+                    throw new Error('Role not found.')
                 }
-            })
 
-            .finally(() => {
+                setRole(roleData)
+                setDraft(createDraft(roleData))
+
+            } catch (error) {
+
+                if (!ignore) {
+                    setError(error.message)
+                }
+
+            } finally {
+
                 if (!ignore) {
                     setLoading(false)
                 }
-            })
+            }
+        }
+
+        loadRole()
 
         return () => {
             ignore = true
@@ -68,12 +131,153 @@ export default function RoleDetails() {
 
     }, [roleId])
 
-    const RoleIcon =
-        ROLE_ICONS[role?.icon] || MdBadge
+    const RoleIcon = ROLE_ICONS[role?.icon] || MdBadge
 
-    const handleBack = () => {
-        navigate('/admin/roles')
+    const isAdminRole = role?.icon === 'admin'
+
+    const permissionModules = Object.keys(
+        draft?.permissions ?? {}
+    ).sort((a, b) => {
+
+        const indexA = MODULE_ORDER.indexOf(a)
+        const indexB = MODULE_ORDER.indexOf(b)
+
+        const orderA = indexA === -1 ? Infinity : indexA
+        const orderB = indexB === -1 ? Infinity : indexB
+
+        return orderA === orderB
+            ? a.localeCompare(b)
+            : orderA - orderB
+    })
+
+    const startEditing = () => {
+
+        setDraft(createDraft(role))
+        setSaveError('')
+        setSuccess('')
+        setSearchParams({ edit: '1' })
     }
+
+    const cancelEditing = () => {
+
+        setDraft(createDraft(role))
+        setSaveError('')
+        setSearchParams({}, { replace: true })
+    }
+
+    const handleChange = (field, value) => {
+
+        setDraft(previous => ({
+            ...previous,
+            [field]: value
+        }))
+    }
+
+    const isPermissionLocked = (module, action) => {
+
+        if (!isAdminRole) return false
+
+        // Administrator has no dashboard
+        if (module === 'dashboard') return true
+
+        // Prevent Administrator lockout
+        if (module === 'roles') return true
+
+        if (
+            action === 'view' &&
+            ['users', 'profile'].includes(module)
+        ) {
+            return true
+        }
+
+        return false
+    }
+
+    const handlePermissionChange = (module, action, checked) => {
+
+        if (!editing || isPermissionLocked(module, action)) {
+            return
+        }
+
+        setDraft(previous => {
+
+            const permission = {
+                ...previous.permissions[module],
+                [action]: checked
+            }
+
+            // Edit permission requires View permission
+            if (action === 'edit' && checked) {
+                permission.view = true
+            }
+
+            // Removing View also removes Edit
+            if (action === 'view' && !checked) {
+                permission.edit = false
+            }
+
+            return {
+                ...previous,
+                permissions: {
+                    ...previous.permissions,
+                    [module]: permission
+                }
+            }
+        })
+    }
+
+    const handleSave = async () => {
+
+        if (saving) return
+
+        setSaveError('')
+        setSuccess('')
+
+        if (!draft.name.trim() || !draft.description.trim()) {
+
+            setSaveError(
+                'Role name and description are required.'
+            )
+
+            return
+        }
+
+        setSaving(true)
+
+        try {
+
+            const updated = await updateRole(
+                role.roleId ?? roleId,
+                draft
+            )
+
+            const updatedRole = {
+                ...role,
+                name: updated.name,
+                summary: updated.summary,
+                description: updated.description,
+                permissions: updated.permissions
+            }
+
+            setRole(updatedRole)
+            setDraft(createDraft(updatedRole))
+
+            setSearchParams({}, { replace: true })
+
+            setSuccess('Role updated successfully.')
+
+        } catch (error) {
+
+            setSaveError(error.message)
+
+        } finally {
+
+            setSaving(false)
+        }
+    }
+
+    const fieldClass =
+        'w-full rounded-lg border border-[#3B3A63]/50 bg-transparent px-4 py-3 text-sm text-[#3B3A63] outline-none'
 
     return (
 
@@ -81,44 +285,74 @@ export default function RoleDetails() {
 
             <button
                 type="button"
-                onClick={handleBack}
-                className="mb-5 flex cursor-pointer items-center gap-2 text-sm font-medium text-[#3B3A63] hover:underline"
+                onClick={() => navigate('/admin/roles')}
+                disabled={saving}
+                className="mb-5 flex items-center gap-2 text-sm font-medium text-[#3B3A63] hover:underline"
             >
                 <MdArrowBack className="text-lg" />
                 Back to Roles
             </button>
 
             {loading && (
-
                 <p className="py-12 text-center text-sm text-[#3B3A63]/70">
                     Loading role details...
                 </p>
-
             )}
 
             {!loading && error && (
-
                 <p className="py-12 text-center text-sm text-red-600">
                     {error}
                 </p>
-
             )}
 
-            {!loading && !error && role && (
+            {!loading && !error && role && draft && (
 
                 <div className="space-y-6">
 
-                    <div>
+                    {/* Header */}
 
-                        <h2 className="text-lg font-bold text-[#3B3A63]">
-                            Role Details - {role.name}
-                        </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
 
-                        <p className="mt-1 text-xs text-[#3B3A63]/70">
-                            View role information and access permissions
-                        </p>
+                        <div>
+
+                            <h2 className="text-lg font-bold text-[#3B3A63]">
+                                {editing ? 'Edit Role' : 'Role Details'} - {role.name}
+                            </h2>
+
+                            <p className="mt-1 text-xs text-[#3B3A63]/70">
+                                View and manage role information and access permissions
+                            </p>
+
+                        </div>
+
+                        {!editing && (
+
+                            <button
+                                type="button"
+                                onClick={startEditing}
+                                className="flex items-center gap-2 rounded-md bg-[#3B3A63] px-4 py-2 text-sm font-semibold text-white"
+                            >
+                                <MdEdit />
+                                Edit Permissions
+                            </button>
+
+                        )}
 
                     </div>
+
+                    {success && (
+                        <p className="rounded-md bg-green-100 p-3 text-sm text-green-800">
+                            {success}
+                        </p>
+                    )}
+
+                    {saveError && (
+                        <p className="rounded-md bg-red-100 p-3 text-sm text-red-700">
+                            {saveError}
+                        </p>
+                    )}
+
+                    {/* Role Overview */}
 
                     <div className="flex flex-wrap items-center gap-6 rounded-xl border border-[#3B3A63]/60 bg-[#faf7f0] p-6">
 
@@ -134,7 +368,7 @@ export default function RoleDetails() {
                                 {role.name}
                             </h3>
 
-                            <p className="mt-2 text-sm leading-relaxed text-[#3B3A63]/80">
+                            <p className="mt-2 text-sm text-[#3B3A63]/80">
                                 {role.summary}
                             </p>
 
@@ -143,6 +377,8 @@ export default function RoleDetails() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+
+                        {/* Role Information */}
 
                         <div className="overflow-hidden rounded-xl border border-[#3B3A63]/60">
 
@@ -160,33 +396,91 @@ export default function RoleDetails() {
 
                                 <div>
 
-                                    <p className="mb-2 text-sm font-semibold text-[#3B3A63]">
+                                    <label
+                                        htmlFor="role-name"
+                                        className="mb-2 block text-sm font-semibold text-[#3B3A63]"
+                                    >
                                         Role Name
-                                    </p>
+                                    </label>
 
-                                    <div className="rounded-lg border border-[#3B3A63]/50 px-4 py-3 text-sm text-[#3B3A63]">
-                                        {role.name}
-                                    </div>
+                                    <input
+                                        id="role-name"
+                                        type="text"
+                                        value={draft.name}
+                                        readOnly={!editing || role.isSystemRole}
+                                        disabled={saving}
+                                        maxLength={50}
+                                        onChange={event =>
+                                            handleChange('name', event.target.value)
+                                        }
+                                        className={fieldClass}
+                                    />
+
+                                    {editing && role.isSystemRole && (
+
+                                        <p className="mt-2 flex items-center gap-1 text-xs text-[#3B3A63]/70">
+                                            <MdLockOutline />
+                                            System role names cannot be changed.
+                                        </p>
+
+                                    )}
 
                                 </div>
 
-                                <div>
+                                {editing && (
 
-                                    <p className="mb-2 text-sm font-semibold text-[#3B3A63]">
-                                        Description
-                                    </p>
+                                    <div>
 
-                                    <div className="min-h-[120px] rounded-lg border border-[#3B3A63]/50 px-4 py-3 text-sm leading-relaxed text-[#3B3A63]">
+                                        <label
+                                            htmlFor="role-summary"
+                                            className="mb-2 block text-sm font-semibold text-[#3B3A63]"
+                                        >
+                                            Summary
+                                        </label>
 
-                                        {role.description}
+                                        <input
+                                            id="role-summary"
+                                            type="text"
+                                            value={draft.summary}
+                                            disabled={saving}
+                                            onChange={event =>
+                                                handleChange('summary', event.target.value)
+                                            }
+                                            className={fieldClass}
+                                        />
 
                                     </div>
+
+                                )}
+
+                                <div>
+
+                                    <label
+                                        htmlFor="role-description"
+                                        className="mb-2 block text-sm font-semibold text-[#3B3A63]"
+                                    >
+                                        Description
+                                    </label>
+
+                                    <textarea
+                                        id="role-description"
+                                        rows={5}
+                                        value={draft.description}
+                                        readOnly={!editing}
+                                        disabled={saving}
+                                        onChange={event =>
+                                            handleChange('description', event.target.value)
+                                        }
+                                        className={`${fieldClass} min-h-[120px] leading-relaxed`}
+                                    />
 
                                 </div>
 
                             </div>
 
                         </div>
+
+                        {/* Access Permissions */}
 
                         <div className="overflow-hidden rounded-xl border border-[#3B3A63]/60">
 
@@ -216,54 +510,110 @@ export default function RoleDetails() {
 
                                 </div>
 
-                                {PERMISSION_MODULES.map((module) => (
+                                {permissionModules.length === 0 && (
+
+                                    <p className="py-6 text-center text-sm">
+                                        No permission records found.
+                                    </p>
+
+                                )}
+
+                                {permissionModules.map(module => (
 
                                     <div
-                                        key={module.key}
+                                        key={module}
                                         className="grid grid-cols-[2fr_1fr_1fr] items-center border-b border-[#3B3A63]/15 py-3 text-sm text-[#3B3A63]"
                                     >
 
                                         <span>
-                                            {module.label}
+                                            {formatModuleName(module)}
                                         </span>
 
-                                        <div className="flex justify-center">
+                                        {['view', 'edit'].map(action => (
 
-                                            <input
-                                                type="checkbox"
-                                                checked={
-                                                    role.permissions?.[module.key]?.view === true
-                                                }
-                                                disabled
-                                                aria-label={`${module.label} view permission`}
-                                                className="h-4 w-4 accent-[#3B3A63]"
-                                            />
+                                            <div
+                                                key={action}
+                                                className="flex justify-center"
+                                            >
 
-                                        </div>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={
+                                                        draft.permissions[module]?.[action] === true
+                                                    }
+                                                    disabled={
+                                                        !editing ||
+                                                        saving ||
+                                                        isPermissionLocked(module, action)
+                                                    }
+                                                    aria-label={`${formatModuleName(module)} ${action} permission`}
+                                                    onChange={event =>
+                                                        handlePermissionChange(
+                                                            module,
+                                                            action,
+                                                            event.target.checked
+                                                        )
+                                                    }
+                                                    className="h-4 w-4 accent-[#3B3A63] disabled:cursor-not-allowed"
+                                                />
 
-                                        <div className="flex justify-center">
+                                            </div>
 
-                                            <input
-                                                type="checkbox"
-                                                checked={
-                                                    role.permissions?.[module.key]?.edit === true
-                                                }
-                                                disabled
-                                                aria-label={`${module.label} edit permission`}
-                                                className="h-4 w-4 accent-[#3B3A63]"
-                                            />
-
-                                        </div>
+                                        ))}
 
                                     </div>
 
                                 ))}
+
+                                {editing && isAdminRole && (
+
+                                    <p className="mt-4 text-xs text-[#3B3A63]/70">
+                                        Essential Administrator permissions are protected.
+                                    </p>
+
+                                )}
 
                             </div>
 
                         </div>
 
                     </div>
+
+                    {/* Save and Cancel Buttons */}
+
+                    {editing && (
+
+                        <div className="flex flex-wrap justify-end gap-3">
+
+                            <button
+                                type="button"
+                                onClick={cancelEditing}
+                                disabled={saving}
+                                className="flex items-center gap-2 rounded-md border border-[#3B3A63] px-5 py-3 text-sm font-semibold text-[#3B3A63]"
+                            >
+
+                                <MdClose />
+
+                                Cancel
+
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={handleSave}
+                                disabled={saving}
+                                className="flex items-center gap-2 rounded-md bg-[#3B3A63] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                            >
+
+                                <MdSave />
+
+                                {saving ? 'Saving...' : 'Save Changes'}
+
+                            </button>
+
+                        </div>
+
+                    )}
 
                 </div>
 
@@ -273,8 +623,3 @@ export default function RoleDetails() {
 
     )
 }
-
-
-
-
-

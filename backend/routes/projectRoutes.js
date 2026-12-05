@@ -2,6 +2,7 @@ import express from "express";
 import pool from "../db.js";
 import authenticateToken from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
+import ownerReadAccess from "../middleware/ownerReadAccess.js";
 import {
     getProjectWorkflow
 } from "../services/workflowService.js";
@@ -14,6 +15,8 @@ const managerOnly = [
     authenticateToken,
     authorizeRoles("Manager")
 ];
+
+const projectRead = [authenticateToken, ownerReadAccess("projects", "Manager")];
 
 
 const projectQuery = `
@@ -105,7 +108,7 @@ function handleError(res, error, message) {
 
 router.get(
     "/",
-    ...managerOnly,
+    ...projectRead,
 
     async (req, res) => {
 
@@ -221,7 +224,7 @@ router.post("/", ...managerOnly, async (req, res) => {
 
 router.get(
     "/:id",
-    ...managerOnly,
+    ...projectRead,
 
     async (req, res) => {
 
@@ -366,7 +369,7 @@ router.put(
 
 router.get(
     "/:id/workflow",
-    ...managerOnly,
+    ...projectRead,
 
     async (req, res) => {
 
@@ -406,7 +409,7 @@ router.get(
 
 router.get(
     "/:id/tasks",
-    ...managerOnly,
+    ...projectRead,
 
     async (req, res) => {
 

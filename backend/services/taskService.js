@@ -110,3 +110,68 @@ export async function getStaffList() {
     isActive: staff.is_active
   }))
 }
+
+function normalizeStatus(status) {
+    const value = String(status || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+
+    return value === 'pending'
+        ? 'not-started'
+        : value
+}
+
+export async function getTaskDetails(taskId) {
+    const data = await api(`/tasks/${taskId}/details`)
+
+    const task = mapTask(data.task)
+
+    const packageItems = Array.isArray(data.task.package_items)
+        ? data.task.package_items
+            .map(item =>
+                typeof item === 'string'
+                    ? item
+                    : item?.description || item?.name || item?.title || ''
+            )
+            .filter(Boolean)
+        : []
+
+    if (!packageItems.length && data.task.package_inclusions) {
+        packageItems.push(data.task.package_inclusions)
+    }
+
+    return {
+        task: {
+            ...task,
+            coupleName: data.task.couple_name || task.projectName,
+            eventDate: data.task.event_date || '',
+            packageName: data.task.package_name || '',
+            packageDescription: data.task.package_description || '',
+            packageItems
+        },
+
+        previousTask: data.previous_task
+            ? {
+                title: data.previous_task.title,
+                taskType: data.previous_task.task_type,
+                status: normalizeStatus(data.previous_task.status),
+                assigneeName: data.previous_task.assignee_name
+            }
+            : null,
+
+        workflow: (data.workflow || []).map(stage => ({
+            id: stage.stage,
+            title: stage.stage,
+            taskType: stage.stage,
+            status: normalizeStatus(stage.status),
+            totalTasks: stage.total_tasks,
+            completedTasks: stage.completed_tasks
+        })),
+
+        progress: Number(data.progress || 0),
+        taskPosition: data.task_position,
+        totalTasks: data.total_tasks,
+        canUpdate: Boolean(data.can_update)
+    }
+}

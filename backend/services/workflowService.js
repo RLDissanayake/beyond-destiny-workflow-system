@@ -1,4 +1,3 @@
-
 export const WORKFLOW_STAGES = [
     "Filtering",
     "Selecting",

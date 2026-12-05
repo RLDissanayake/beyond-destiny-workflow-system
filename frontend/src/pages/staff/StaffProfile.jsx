@@ -1,24 +1,109 @@
-import { FiUser, FiLock } from 'react-icons/fi';
 
-// This page is intentionally read-only, as in the Figma design.
-// Replace the demonstration values below with authenticated staff data later.
-const demoStaff = { id: 'STF001', name: 'Staff Name', email: 'staff@example.com', jobType: 'Retouching' };
+import { FiUser, FiLock } from 'react-icons/fi'
+import { useEffect, useState } from 'react'
 
-export default function StaffProfile({ staff = demoStaff }) {
-  const rows = [
-    ['Staff ID', staff.id],
-    ['Name', staff.name],
-    ['Email', staff.email],
-    ['Job Type', staff.jobType],
-  ];
-  return <div className="mx-auto max-w-[1015px] rounded-[8px] bg-[#FAF7F1] px-4 py-7 sm:px-10 md:py-10">
-    <div className="mb-9 flex items-center gap-5"><div className="grid size-[44px] place-items-center rounded-full bg-[#E2DFEC]"><FiUser size={23}/></div><h2 className="text-[24px] font-semibold">Staff Profile</h2></div>
-    <div className="space-y-6">
-      {rows.map(([label,value])=><div key={label} className="grid items-center gap-2 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6">
-        <label className="text-[16px] font-medium" htmlFor={`staff-${label.replaceAll(' ','-')}`}>{label} <span className="text-[#D8326C]">*</span></label>
-        <input id={`staff-${label.replaceAll(' ','-')}`} type="text" readOnly value={value||''} className="h-[62px] w-full rounded-[6px] border border-[#A9A7BA] bg-[#ECEAEF] px-4 text-[15px] text-[#3B3A63] outline-none"/>
-      </div>)}
-    </div>
-    <div className="mt-10 flex items-start gap-3 rounded-md border border-[#E2DDE7] bg-[#EAE7ED] px-5 py-4 text-[12px] font-medium"><FiLock size={19} className="shrink-0"/><p>Staff details can only be updated by an administrator. Please contact the admin for assistance.</p></div>
-  </div>;
+export default function StaffProfile() {
+
+    const [profile, setProfile] = useState(null)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    useEffect(() => {
+        const loadProfile = async () => {
+            try {
+                const token = localStorage.getItem('token')
+
+                const API_URL =
+                    import.meta.env.VITE_API_URL ||
+                    'http://localhost:3000/api'
+
+                const response = await fetch(
+                    `${API_URL}/auth/staff-profile`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                )
+
+                if (!response.ok) {
+                    throw new Error('Failed to load staff profile')
+                }
+
+                const data = await response.json()
+                setProfile(data)
+
+            } catch (error) {
+                setError(error.message)
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        loadProfile()
+    }, [])
+
+    const rows = [
+        ['Staff ID', profile?.staff_id],
+        ['Name', profile?.user_name],
+        ['Email', profile?.user_email],
+        ['Job Type', profile?.job_role]
+    ]
+
+    return (
+        <div className="mx-auto max-w-[1015px] rounded-[8px] bg-[#FAF7F1] px-4 py-7 sm:px-10 md:py-10">
+
+            <div className="mb-9 flex items-center gap-5">
+                <div className="grid size-[44px] place-items-center rounded-full bg-[#E2DFEC]">
+                    <FiUser size={23} />
+                </div>
+
+                <h2 className="text-[24px] font-semibold">
+                    Staff Profile
+                </h2>
+            </div>
+
+            {loading ? (
+                <p>Loading staff profile...</p>
+            ) : error ? (
+                <p className="text-red-600">{error}</p>
+            ) : (
+                <div className="space-y-6">
+                    {rows.map(([label, value]) => (
+                        <div
+                            key={label}
+                            className="grid items-center gap-2 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6"
+                        >
+                            <label
+                                className="text-[16px] font-medium"
+                                htmlFor={`staff-${label.replaceAll(' ', '-')}`}
+                            >
+                                {label}{' '}
+                                <span className="text-[#D8326C]">*</span>
+                            </label>
+
+                            <input
+                                id={`staff-${label.replaceAll(' ', '-')}`}
+                                type="text"
+                                readOnly
+                                value={value ?? ''}
+                                className="h-[62px] w-full rounded-[6px] border border-[#A9A7BA] bg-[#ECEAEF] px-4 text-[15px] text-[#3B3A63] outline-none"
+                            />
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            <div className="mt-10 flex items-start gap-3 rounded-md border border-[#E2DDE7] bg-[#EAE7ED] px-5 py-4 text-[12px] font-medium">
+                <FiLock size={19} className="shrink-0" />
+
+                <p>
+                    Staff details can only be updated by an
+                    administrator. Please contact the admin
+                    for assistance.
+                </p>
+            </div>
+
+        </div>
+    )
 }

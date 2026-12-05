@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { getProjectClients, getProjects, getTasks, mapProject } from '../../../services/projectService';
+import { getProjectClients, getProjects, getTasks, getProjectTasks, mapProject } from '../../../services/projectService';
 
 const ProjectContext = createContext(null);
 
-export function ProjectProvider({ children }) {
+export function ProjectProvider({ children, readOnly = false }) {
   const [clients, setClients] = useState([]);
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -22,19 +22,42 @@ export function ProjectProvider({ children }) {
     setClientsError('');
     setProjectsError('');
     setTeamError('');
+
     getProjectClients()
       .then(rows => { if (!ignore) setClients(rows); })
       .catch(error => { if (!ignore) { setClients([]); setClientsError(error.message); } })
       .finally(() => { if (!ignore) setClientsLoading(false); });
+
     getProjects()
-      .then(rows => { if (!ignore) setProjects(rows.map(mapProject)); })
+      .then(async rows => {
+        if (ignore) return;
+        setProjects(rows.map(mapProject));
+        if (readOnly) {
+          // Owner sees only task information belonging to visible projects.
+          try {
+            const taskGroups = await Promise.all(rows.map(async row => {
+              const assigned = await getProjectTasks(row.project_id);
+              return assigned.map(task => ({ ...task, project_id: row.project_id }));
+            }));
+            if (!ignore) setTasks(taskGroups.flat());
+          } catch (error) {
+            if (!ignore) { setTasks([]); setTeamError(error.message); }
+          }
+        }
+      })
       .catch(error => { if (!ignore) { setProjects([]); setProjectsError(error.message); } })
       .finally(() => { if (!ignore) setProjectsLoading(false); });
-    getTasks()
-      .then(rows => { if (!ignore) setTasks(rows); })
-      .catch(error => { if (!ignore) { setTasks([]); setTeamError(error.message); } });
+
+    if (!readOnly) {
+      getTasks()
+        .then(rows => { if (!ignore) setTasks(rows); })
+        .catch(error => { if (!ignore) { setTasks([]); setTeamError(error.message); } });
+    } else {
+      setTasks([]);
+    }
+
     return () => { ignore = true; };
-  }, [revision]);
+  }, [revision, readOnly]);
 
   useEffect(() => {
     const onFocus = () => refresh();

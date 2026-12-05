@@ -251,7 +251,7 @@ export default function AddUser() {
         © 2026 Beyond Destiny (Pvt) Ltd
       </footer>
 
-      {/* OTP PROTOTYPE — NO REAL ACCOUNT CREATED */}
+      {/* OTP PROTOTYPE - NO REAL ACCOUNT CREATED */}
       {showPassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div

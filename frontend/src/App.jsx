@@ -7,8 +7,9 @@ import DashboardLayout from "./components/layout/DashboardLayout";
 import ComingSoon from "./components/common/ComingSoon";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 
+
 // Owner
-import OwnerDashboard from "./pages/owner/OwnerDashboard";
+import OwnerProfile from "./pages/owner/OwnerProfile";
 
 // Manager
 import ManagerDashboard from "./pages/manager/ManagerDashboard";
@@ -18,6 +19,8 @@ import Packages from "./pages/manager/project/Packages";
 import AddOns from "./pages/manager/project/AddOns";
 import Status from "./pages/manager/project/Status";
 import ManagerProfile from "./pages/manager/managerProfile";
+import TaskType from "./pages/manager/TaskType";
+import ManagerStaff from "./pages/manager/ManagerStaff";
 
 // Client Management
 import Clients from "./pages/manager/client/Clients";
@@ -31,19 +34,20 @@ import ProjectDetails from "./pages/manager/project/ProjectDetails";
 import DoneProject from "./pages/manager/project/DoneProject";
 
 // Staff
-import StaffDashboard from './pages/staff/StaffDashboard'
-import StaffTaskBoard from './pages/staff/StaffTaskBoard'
-import StaffLayout from './pages/staff/StaffLayout'
-import StaffProfile from './pages/staff/StaffProfile'
-import StaffTasks from './pages/staff/StaffTasks'
+import StaffDashboard from "./pages/staff/StaffDashboard";
+import StaffTaskBoard from "./pages/staff/StaffTaskBoard";
+import StaffLayout from "./pages/staff/StaffLayout";
+import StaffProfile from "./pages/staff/StaffProfile";
+import StaffTasks from "./pages/staff/StaffTasks";
 
 // Administrator
-import AdminDashboard from "./pages/admin/AdminDashboard";
 import Roles from "./pages/admin/Roles";
 import RoleDetails from "./pages/admin/RoleDetails";
 import Users from "./pages/admin/Users";
+import AdminProfile from "./pages/admin/adminProfile";
 
 export default function App() {
+
     return (
         <Routes>
 
@@ -67,11 +71,13 @@ export default function App() {
                     </ProtectedRoute>
                 }
             >
+
                 <Route index element={<ManagerDashboard />} />
 
-                
-                <Route path="profile" element={<ManagerProfile />} />
-
+                <Route
+                    path="profile"
+                    element={<ManagerProfile />}
+                />
 
                 {/* Clients */}
 
@@ -84,11 +90,17 @@ export default function App() {
 
                 {/* Projects */}
 
-                <Route path="projects" element={<ProjectLayout />}>
+                <Route
+                    path="projects"
+                    element={<ProjectLayout />}
+                >
 
                     <Route index element={<ProjectList />} />
 
-                    <Route path="new" element={<NewProject />} />
+                    <Route
+                        path="new"
+                        element={<NewProject />}
+                    />
 
                     <Route
                         path="new/details"
@@ -114,7 +126,17 @@ export default function App() {
                     element={<ManagerTaskBoard />}
                 />
 
+                <Route
+                    path="staff"
+                    element={<ManagerStaff />}
+                />
+
                 {/* Workflow Setup */}
+
+                <Route
+                    path="task-type"
+                    element={<TaskType />}
+                />
 
                 <Route
                     path="categories"
@@ -151,6 +173,7 @@ export default function App() {
                     </ProtectedRoute>
                 }
             >
+
                 <Route index element={<StaffDashboard />} />
 
                 <Route
@@ -177,22 +200,27 @@ export default function App() {
 
             </Route>
 
+{/* Owner */}
+<Route
+    path="/owner"
+    element={
+        <ProtectedRoute role="Owner">
+            <DashboardLayout role="owner" />
+        </ProtectedRoute>
+    }
+>
+    <Route index element={<Navigate to="clients" replace />} />
+    <Route path="clients" element={<Clients readOnly />} />
+    <Route path="clients/:id" element={<ClientProfile canEdit={false} basePath="/owner" />} />
 
-            {/* Owner */}
+    <Route path="projects" element={<ProjectLayout readOnly />}>
+        <Route index element={<ProjectList readOnly />} />
+        <Route path=":projectId" element={<ProjectDetails readOnly />} />
+    </Route>
 
-            <Route
-                path="/owner"
-                element={
-                    <ProtectedRoute role="Owner">
-                        <DashboardLayout role="owner" />
-                    </ProtectedRoute>
-                }
-            >
-                <Route index element={<OwnerDashboard />} />
-
-                <Route path="*" element={<ComingSoon />} />
-
-            </Route>
+    <Route path="profile" element={<OwnerProfile />} />
+    <Route path="*" element={<ComingSoon />} />
+</Route>
 
 
             {/* Administrator */}
@@ -205,15 +233,38 @@ export default function App() {
                     </ProtectedRoute>
                 }
             >
-                <Route index element={<AdminDashboard />} />
 
-                <Route path="users" element={<Users />} />
+                {/* Redirect directly to Users */}
 
-                <Route path="roles" element={<Roles />} />
+                <Route
+                    index
+                    element={<Navigate to="users" replace />}
+                />
+
+                {/* User Management */}
+
+                <Route
+                    path="users"
+                    element={<Users />}
+                />
+
+                {/* Role Management */}
+
+                <Route
+                    path="roles"
+                    element={<Roles />}
+                />
 
                 <Route
                     path="roles/:roleId"
                     element={<RoleDetails />}
+                />
+
+                {/* Administrator Profile */}
+
+                <Route
+                    path="profile"
+                    element={<AdminProfile />}
                 />
 
                 <Route path="*" element={<ComingSoon />} />

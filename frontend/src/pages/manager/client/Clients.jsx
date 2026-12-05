@@ -20,7 +20,7 @@ import AddClientModal from '../../../components/manager/AddClientModal'
 const PAGE_SIZE = 5
 const COLS = 'grid-cols-[1.1fr_1.5fr_2fr_2.2fr_0.9fr]'
 
-export default function Clients() {
+export default function Clients({ readOnly = false }) {
 
     const navigate = useNavigate()
 
@@ -97,6 +97,7 @@ export default function Clients() {
     }
 
     const handleAddClient = async (data) => {
+        if (readOnly) return
         await createClient(data)
 
         setShowAddModal(false)
@@ -123,8 +124,7 @@ export default function Clients() {
                     </h3>
 
                     <p className="max-w-xs text-[10px] leading-3 text-[#3B3A63]/70">
-                        Search for an existing client or create a
-                        new client if they are not in the system
+                        {readOnly ? 'Search and view existing clients' : 'Search for an existing client or create a new client if they are not in the system'}
                     </p>
 
                 </div>
@@ -144,6 +144,7 @@ export default function Clients() {
 
                 </label>
 
+                {!readOnly && <>
                 <button
                     type="button"
                     onClick={() => setShowAddModal(true)}
@@ -160,6 +161,7 @@ export default function Clients() {
                 >
                     +New Project
                 </button>
+                </>}
 
             </div>
 
@@ -361,7 +363,7 @@ export default function Clients() {
             </div>
 
 
-            {showAddModal && (
+            {!readOnly && showAddModal && (
 
                 <AddClientModal
                     onClose={() => setShowAddModal(false)}

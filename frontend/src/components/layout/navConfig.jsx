@@ -23,7 +23,7 @@ const ownerNav = [
     heading: 'Profile',
     items: [
       { label: 'Profile', path: 'profile', icon: <MdPerson />, title: 'Profile', subtitle: 'Your account details' },
-      { label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage your settings' },
+      //{ label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage your settings' },
     ],
   },
 ]
@@ -65,7 +65,7 @@ const managerNav = [
     heading: 'Profile',
     items: [
       { label: 'Profile', path: 'profile', icon: <MdPerson />, title: 'Profile', subtitle: 'Your account details' },
-      { label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage your settings' },
+      //{ label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage your settings' },
     ],
   },
 ]
@@ -110,7 +110,7 @@ const adminNav = [
   {
     heading: 'System',
     items: [
-      { label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage system settings' },
+      //{ label: 'Setting', path: 'settings', icon: <MdSettings />, title: 'Settings', subtitle: 'Manage system settings' },
     ],
   },
   {
