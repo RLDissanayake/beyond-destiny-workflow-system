@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { getProject, getProjectTasks, getProjectWorkflow, getStaff, getTaskTypes, assignTask, verifyProjectStage, createProject, updateProject, mapProject } from '../../../services/projectService';
 import { useProjectStore } from './projectStore';
@@ -125,7 +125,7 @@ function AssignTaskModal({ project, staff, taskTypes, onClose, onAssign }) {
           </div>
           <div className="mt-12 flex justify-end gap-6">
             <button type="button" disabled={saving} onClick={onClose} className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#DFD9E3] px-4 text-[12px] font-bold text-[#3B3A63]">Cancel</button>
-            <button disabled={saving || !employee || !task} type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">{saving ? 'Assigning...' : 'Assign Task'}</button>
+            <button disabled={saving || !employee || !task} type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">{saving ? 'Assigning...' : project.id === 'DRAFT' ? 'Add Task' : 'Assign Task'}</button>
           </div>
         </form>
       </section>
@@ -133,28 +133,28 @@ function AssignTaskModal({ project, staff, taskTypes, onClose, onAssign }) {
   );
 }
 
-function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned, notify }) {
+function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned, notify, isNew, onRemove, readOnly = false }) {
   const [open, setOpen] = useState(false);
   const members = [...new Map(tasks.flatMap(task => task.assigned_staff || []).map(member => [member.staff_id, member])).values()];
   return <>
-    <Panel title="Assigned Team" action={<button disabled={disabled || !staff.length || !taskTypes.length} onClick={() => setOpen(true)} className="cursor-pointer rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px] disabled:opacity-50">+ Add Team Member</button>}>
+    <Panel title="Assigned Team" action={!readOnly && <button disabled={disabled || !staff.length || !taskTypes.length} onClick={() => setOpen(true)} className="cursor-pointer rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px] disabled:opacity-50">+ Add Team Member</button>}>
       <div className="space-y-3">{members.map(member => <div key={member.staff_id} className="flex items-center gap-3"><Avatar label={member.staff_name}/><div className="min-w-0 flex-1"><p className="text-[12px] font-semibold">{member.staff_name}</p><p className="text-[10px] text-[#525464]">{member.job_role}</p></div><span className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px]">{member.job_role}</span></div>)}</div>
       {!members.length && <p className="text-[11px]">No staff assigned.</p>}
       {!disabled && (!staff.length || !taskTypes.length) && <p className="mt-2 text-[10px]">Active staff and task types are required.</p>}
-      <div className="mt-3 space-y-2">{tasks.map(task => <div key={task.task_id} className="rounded border border-[#D9D9D9] p-2 text-[11px]"><b>{task.title}</b><p>{task.status} · {task.priority || 'Medium'}</p><p>{(task.assigned_staff || []).map(member => member.staff_name).join(', ')}</p></div>)}</div>
+      <div className="mt-3 space-y-2">{tasks.map(task => <div key={task.task_id} className="rounded border border-[#D9D9D9] p-2 text-[11px]"><b>{task.title}</b><p>{task.status} · {task.priority || 'Medium'}</p><p>{(task.assigned_staff || []).map(member => member.staff_name).join(', ')}</p>{isNew && <><p>Due: {task.deadline}</p>{task.description && <p className="whitespace-pre-wrap">{task.description}</p>}<button type="button" disabled={disabled} onClick={() => onRemove(task.task_id)} className="mt-2 text-red-600 underline disabled:opacity-50">Remove</button></>}</div>)}</div>
     </Panel>
-    {open && <AssignTaskModal project={project} staff={staff} taskTypes={taskTypes} onClose={() => setOpen(false)} onAssign={async assignment => { await onTaskAssigned(assignment); setOpen(false); notify('Task assigned successfully.'); }}/>} 
+    {!readOnly && open && <AssignTaskModal project={project} staff={staff} taskTypes={taskTypes} onClose={() => setOpen(false)} onAssign={async assignment => { await onTaskAssigned(assignment); setOpen(false); notify(isNew ? 'Task added to project draft.' : 'Task assigned successfully.'); }}/>} 
   </>;
 }
 
-function NotesPanel({ project, disabled, onSave }) {
+function NotesPanel({ project, disabled, onSave, readOnly = false }) {
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function submit(e) {
     e.preventDefault();
-    if (!message.trim() || saving) return;
+    if (readOnly || !message.trim() || saving) return;
     setSaving(true);
     setError('');
     try {
@@ -164,8 +164,8 @@ function NotesPanel({ project, disabled, onSave }) {
     } catch (err) { setError(err.message); }
     finally { setSaving(false); }
   }
-  return <Panel title="Project Notes" icon="note" action={<button disabled={disabled || saving} onClick={() => setEditing(!editing)} className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[10px] disabled:opacity-50">+ Add Note</button>}>
-    {editing && <form onSubmit={submit} className="mb-4 space-y-2"><textarea required aria-label="New note" value={message} onChange={e => setMessage(e.target.value)} className="min-h-20 w-full rounded-md border border-[#aaa5b6] p-2 text-[12px]"/><button disabled={saving} className={primaryButton}>{saving ? 'Saving...' : 'Save Note'}</button></form>}
+  return <Panel title="Project Notes" icon="note" action={!readOnly && <button disabled={disabled || saving} onClick={() => setEditing(!editing)} className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[10px] disabled:opacity-50">+ Add Note</button>}>
+    {!readOnly && editing && <form onSubmit={submit} className="mb-4 space-y-2"><textarea required aria-label="New note" value={message} onChange={e => setMessage(e.target.value)} className="min-h-20 w-full rounded-md border border-[#aaa5b6] p-2 text-[12px]"/><button disabled={saving} className={primaryButton}>{saving ? 'Saving...' : 'Save Note'}</button></form>}
     {error && <p role="alert" className="text-[11px] text-red-600">{error}</p>}
     <p className="whitespace-pre-wrap text-[11px]">{project.notes || 'No project notes.'}</p>
   </Panel>;
@@ -268,10 +268,11 @@ function DeliveryCard({ project }) {
   return <div className={`${cardClass} flex min-h-[177px] flex-col justify-center divide-y divide-[#E6DADA] border-[#B86666] px-6`}><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▣</span><div><p className="text-[11px]">Delivery Date</p><p className="text-[14px] font-medium">{project.deliveryDate || 'Not set'}</p></div></div><div className="flex items-center gap-5 py-3"><span className="text-3xl text-[#C72727]">▤</span><div><p className="text-[11px]">Days Remaining</p><p className="text-[22px] text-[#C72727]">{project.deliveryDate ? `${Math.ceil((new Date(`${project.deliveryDate}T23:59:59+05:30`).getTime() - Date.now()) / 86400000)} Days` : '—'}</p></div></div></div>;
 }
 
-export default function ProjectDetails({ review = false }) {
+export default function ProjectDetails({ review = false, readOnly = false }) {
   const { projectId } = useParams();
   const [query] = useSearchParams();
   const navigate = useNavigate();
+  const basePath = readOnly ? '/owner' : '/manager';
   const { notify } = useOutletContext();
   const { clients, clientsLoading, clientsError, refresh } = useProjectStore();
   const isNew = projectId === undefined;
@@ -279,6 +280,8 @@ export default function ProjectDetails({ review = false }) {
   const [record, setRecord] = useState(null);
   const [workflow, setWorkflow] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [draftTasks, setDraftTasks] = useState([]);
+  const nextDraftId = useRef(0);
   const [staff, setStaff] = useState([]);
   const [taskTypes, setTaskTypes] = useState([]);
   const [loading, setLoading] = useState(!isNew);
@@ -289,6 +292,7 @@ export default function ProjectDetails({ review = false }) {
   useEffect(() => {
     if (!isNew || !client) return;
     setForm({ name: client.name, date: client.functionDate, deadline: '', notes: '' });
+    setDraftTasks([]);
   }, [isNew, client?.id]);
   useEffect(() => {
     if (isNew) return;
@@ -308,33 +312,64 @@ export default function ProjectDetails({ review = false }) {
     return () => { ignore = true; };
   }, [projectId, isNew, revision]);
   useEffect(() => {
-    if (isNew) return;
     let ignore = false;
+    if (readOnly) return;
     Promise.all([getStaff(), getTaskTypes()])
       .then(([members, types]) => { if (!ignore) { setStaff(members); setTaskTypes(types); } })
       .catch(err => { if (!ignore) notify(err.message); });
     return () => { ignore = true; };
-  }, [isNew]);
+  }, [isNew, readOnly]);
 
+  if (readOnly && isNew) return <p className="py-20 text-center">Select an existing project.</p>;
   if ((isNew && clientsLoading) || (!isNew && loading)) return <p className="py-20 text-center">Loading project information...</p>;
   if (isNew && (clientsError || !client)) return <div role="alert" className="py-20 text-center"><p>{clientsError || 'Select an existing client first.'}</p><button className={primaryButton} onClick={() => navigate('/manager/projects/new')}>Select Client</button></div>;
-  if (!isNew && (!record || record.id !== projectId)) return <div role="alert" className="py-20 text-center"><p>{error || 'Project not found.'}</p><button className={primaryButton} onClick={() => setRevision(n => n + 1)}>Retry</button><button className={secondaryButton} onClick={() => navigate('/manager/projects')}>Back to Project</button></div>;
+  if (!isNew && (!record || record.id !== projectId)) return <div role="alert" className="py-20 text-center"><p>{error || 'Project not found.'}</p><button className={primaryButton} onClick={() => setRevision(n => n + 1)}>Retry</button><button className={secondaryButton} onClick={() => navigate(`${basePath}/projects`)}>Back to Project</button></div>;
 
   const stages = workflow?.stages || [];
   const progress = stages.length ? Math.round(stages.filter(stage => ['Completed', 'Not Applicable'].includes(stage.status)).length * 100 / stages.length) : 0;
   const project = isNew ? { id: 'DRAFT', clientId: client.id, name: form.name || client.name, date: form.date, event: client.eventType, location: client.venue, package: client.packageName, packagePrice: client.packagePrice, deliveryDate: form.deadline, notes: form.notes, progress: 0, status: 'Draft' } : { ...record, progress };
   const linkedClient = isNew ? client : clients.find(c => c.id === project.clientId) || { id: project.clientId, name: record.clientName, phone: record.phone, email: record.email, address: '' };
-  const viewClient = () => navigate(`/manager/clients/${project.clientId}`);
+  const viewClient = () => navigate(`${basePath}/clients/${project.clientId}`);
   const completed = project.status === 'Done & Dusted';
   const reload = () => { refresh(); setRevision(n => n + 1); };
 
+  async function addDraftTask(data) {
+    const member = staff.find(item => Number(item.staff_id) === data.staff_id);
+    const type = taskTypes.find(item => Number(item.task_type_id) === data.task_type_id);
+    if (!member || !type) throw new Error('Select a valid staff member and task type.');
+    if (!data.deadline) throw new Error('Task deadline is required.');
+    const draftId = `draft-${++nextDraftId.current}`;
+    setDraftTasks(previous => [...previous, {
+      task_id: draftId,
+      staff_id: data.staff_id,
+      task_type_id: data.task_type_id,
+      title: type.type_name,
+      description: data.description,
+      priority: data.priority,
+      deadline: data.deadline,
+      status: 'Pending save',
+      assigned_staff: [{
+        staff_id: member.staff_id,
+        staff_name: member.user_name,
+        job_role: member.job_role
+      }]
+    }]);
+  }
+
   async function saveNew(e) {
     e.preventDefault();
-    if (saving) return;
+    if (readOnly || saving) return;
     setSaving(true);
     setError('');
     try {
-      const response = await createProject({ client_id: Number(client.id), project_name: form.name.trim(), event_date: form.date, deadline: form.deadline || null, notes: form.notes.trim() || null });
+      const response = await createProject({
+        client_id: Number(client.id),
+        project_name: form.name.trim(),
+        event_date: form.date,
+        deadline: form.deadline || null,
+        notes: form.notes.trim() || null,
+        assignments: draftTasks.map(({ staff_id, task_type_id, priority, deadline, description }) => ({ staff_id, task_type_id, priority, deadline, description }))
+      });
       refresh();
       navigate(`/manager/projects/${response.project.project_code}`, { replace: true });
     } catch (err) { setError(err.message); }
@@ -342,6 +377,7 @@ export default function ProjectDetails({ review = false }) {
   }
 
   async function saveNote(message) {
+    if (readOnly) return;
     const latest = await getProject(project.id);
     const stamp = new Date().toLocaleString();
     await updateProject(project.id, { notes: [latest.notes, `${stamp} — ${message}`].filter(Boolean).join('\n\n') });
@@ -349,13 +385,14 @@ export default function ProjectDetails({ review = false }) {
   }
 
   async function verify(data) {
+    if (readOnly) return;
     await verifyProjectStage(project.id, data);
     reload();
     notify(`${data.stage} verified successfully.`);
   }
 
   async function finish() {
-    if (saving) return;
+    if (readOnly || saving) return;
     const next = stages.find(stage => stage.stage === 'Done & Dusted');
     if (next?.status !== 'Awaiting Verification') { notify('Verify all preceding stages first.'); return; }
     if (!window.confirm('Confirm all deliverables have been handed over to the client?')) return;
@@ -364,7 +401,7 @@ export default function ProjectDetails({ review = false }) {
     try {
       await verifyProjectStage(project.id, { stage: 'Done & Dusted', status: 'Completed', notes: 'Final delivery confirmed by Manager.' });
       refresh();
-      navigate('/manager/projects');
+      navigate(`${basePath}/projects`);
     } catch (err) { setError(err.message); }
     finally { setSaving(false); }
   }
@@ -376,11 +413,11 @@ export default function ProjectDetails({ review = false }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="Client Information" action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client +</button>}><dl className="grid grid-cols-[110px_1fr] gap-y-3 text-[11px]"><dt>Client ID</dt><dd className="font-semibold">{linkedClient.id}</dd><dt>Couple Name</dt><dd className="font-semibold">{linkedClient.name}</dd><dt>Contact Number</dt><dd>{linkedClient.phone || '—'}</dd><dt>Email</dt><dd className="break-all">{linkedClient.email || '—'}</dd><dt>Address</dt><dd>{linkedClient.address || '—'}</dd></dl></Panel>
       <Panel title={review ? 'Package & Deliverables' : 'Package Details'} action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client ›</button>}><h4 className="text-[12px] font-semibold">{project.package || 'No selected package'}</h4><p className="my-3 text-[11px]">{project.packagePrice == null ? 'Package price not recorded' : `LKR ${Number(project.packagePrice).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`}</p><p className="text-[10px]">Individual package inclusions are not connected here.</p></Panel>
-      <TeamPanel project={project} tasks={isNew ? [] : tasks} staff={staff} taskTypes={taskTypes} disabled={isNew || completed || project.status === 'Ready to Deliver'} notify={notify} onTaskAssigned={async data => { await assignTask(data); reload(); }}/>
-      <WorkflowPanel key={project.id} workflow={isNew ? null : workflow} onVerify={verify} onViewClient={viewClient} disabled={isNew || completed}/>
-      <ActionsPanel notify={notify} onInternalNote={() => document.getElementById('project-notes-panel')?.scrollIntoView({ behavior: 'smooth' })}/>
-      <div id="project-notes-panel"><NotesPanel key={project.id} project={project} disabled={isNew || completed} onSave={saveNote}/></div>
+      <TeamPanel readOnly={readOnly} key={project.id} project={project} tasks={isNew ? draftTasks : tasks} staff={staff} taskTypes={taskTypes} disabled={readOnly || saving || completed || project.status === 'Ready to Deliver'} notify={notify} isNew={isNew} onRemove={id => setDraftTasks(previous => previous.filter(task => task.task_id !== id))} onTaskAssigned={async data => { if (readOnly) return; if (isNew) await addDraftTask(data); else { await assignTask(data); reload(); } }}/>
+      <WorkflowPanel key={project.id} workflow={isNew ? null : workflow} onVerify={verify} onViewClient={viewClient} disabled={readOnly || isNew || completed}/>
+      {!readOnly && <ActionsPanel notify={notify} onInternalNote={() => document.getElementById('project-notes-panel')?.scrollIntoView({ behavior: 'smooth' })}/>}
+      <div id="project-notes-panel"><NotesPanel readOnly={readOnly} key={project.id} project={project} disabled={readOnly || isNew || completed} onSave={saveNote}/></div>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/manager/projects/new' : '/manager/projects')}>← Back</button><div className="flex flex-wrap gap-3">{!isNew && <button className={secondaryButton} onClick={reload}>Refresh</button>}{!review && !isNew && <button className={primaryButton} onClick={() => navigate(`/manager/projects/${project.id}/done`)}>Review Project</button>}{isNew && <button className={secondaryButton} disabled title="Draft storage is not connected">Save As Draft</button>}{isNew && <button type="submit" form="new-project-form" disabled={saving} className={primaryButton}>{saving ? 'Creating...' : 'Create Project'} <AppIcon name="arrow" size={18}/></button>}{review && !completed && <button className={primaryButton} disabled={saving || !stages.some(stage => stage.stage === 'Done & Dusted' && stage.status === 'Awaiting Verification')} onClick={finish}>Mark Completed <AppIcon name="check" size={17}/></button>}{review && <button className={secondaryButton} onClick={() => navigate(`/manager/projects/${project.id}`)}>Back to Project</button>}</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><button className={secondaryButton} onClick={() => navigate(isNew ? '/manager/projects/new' : `${basePath}/projects`)}>← Back</button><div className="flex flex-wrap gap-3">{!isNew && <button className={secondaryButton} onClick={reload}>Refresh</button>}{!readOnly && !review && !isNew && <button className={primaryButton} onClick={() => navigate(`/manager/projects/${project.id}/done`)}>Review Project</button>}{isNew && <button className={secondaryButton} disabled title="Draft storage is not connected">Save As Draft</button>}{isNew && <button type="submit" form="new-project-form" disabled={saving} className={primaryButton}>{saving ? 'Creating...' : 'Create Project'} <AppIcon name="arrow" size={18}/></button>}{!readOnly && review && !completed && <button className={primaryButton} disabled={saving || !stages.some(stage => stage.stage === 'Done & Dusted' && stage.status === 'Awaiting Verification')} onClick={finish}>Mark Completed <AppIcon name="check" size={17}/></button>}{!readOnly && review && <button className={secondaryButton} onClick={() => navigate(`/manager/projects/${project.id}`)}>Back to Project</button>}</div></div>
   </div>;
 }

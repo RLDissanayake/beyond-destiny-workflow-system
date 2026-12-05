@@ -1,36 +1,39 @@
 import { useEffect, useState } from 'react'
 import {
-    MdAdd, MdSearch, MdEdit, MdDeleteOutline, MdChevronLeft, MdChevronRight,
+    MdAdd, MdSearch, MdEdit, MdDeleteOutline,
+    MdChevronLeft, MdChevronRight,
 } from 'react-icons/md'
 
-import { getAddOns, createAddOn, updateAddOn, deleteAddOn, } from '../../services/addOnService'
+import { getPackages,createPackage, updatePackage, deletePackage, } from '../../../services/packageService'
+import AddPackageModal from '../../../components/manager/AddPackageModal'
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal'
 
-import AddOnModal from '../../components/manager/AddOnModal'
-import DeleteConfirmModal from '../../components/common/DeleteConfirmModal'
+const COLS = 'grid-cols-[0.4fr_1.5fr_1.3fr_1.2fr_1.1fr_1.1fr_0.6fr_0.8fr_0.8fr]'
 
-const COLS =
-    'grid-cols-[0.4fr_2.5fr_3fr_1fr_0.7fr_0.9fr_0.9fr]'
+export default function Packages() {
 
-export default function AddOns() {
 
     const [query, setQuery] = useState('')
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [showAddModal, setShowAddModal] = useState(false)
-    const [editingAddOn, setEditingAddOn] = useState(null)
-    const [deletingAddOn, setDeletingAddOn] = useState(null)
+    const [editingPackage, setEditingPackage] = useState(null)
+    const [deletingPackage, setDeletingPackage] = useState(null)
 
     const [refreshKey, setRefreshKey] = useState(0)
+
+
 
     const [rows, setRows] = useState([])
     const [total, setTotal] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
+
     useEffect(() => {
         let ignore = false
 
-        getAddOns({
+        getPackages({
             search: query,
             page,
             limit: pageSize,
@@ -38,19 +41,15 @@ export default function AddOns() {
             .then((data) => {
                 if (ignore) return
 
-                setRows(data.addOns)
+                setRows(data.packages)
                 setTotal(data.total)
                 setError('')
             })
             .catch((err) => {
-                if (!ignore) {
-                    setError(err.message)
-                }
+                if (!ignore) setError(err.message)
             })
             .finally(() => {
-                if (!ignore) {
-                    setLoading(false)
-                }
+                if (!ignore) setLoading(false)
             })
 
         return () => {
@@ -58,6 +57,7 @@ export default function AddOns() {
         }
 
     }, [query, page, pageSize, refreshKey])
+
 
     const totalPages = Math.max(
         1,
@@ -76,6 +76,7 @@ export default function AddOns() {
         setPage(1)
     }
 
+
     const handlePageSize = (e) => {
         const size = Number(e.target.value)
 
@@ -86,6 +87,7 @@ export default function AddOns() {
         setPageSize(size)
         setPage(1)
     }
+
 
     const handlePageChange = (newPage) => {
         if (
@@ -99,29 +101,16 @@ export default function AddOns() {
         setPage(newPage)
     }
 
-    const formatPrice = (addOn) => {
-        if (addOn.pricingModel === 'on_request') {
-            return 'On request'
-        }
 
-        if (
-            addOn.basePrice === null ||
-            addOn.basePrice === undefined
-        ) {
-            return '—'
-        }
-
-        return Number(addOn.basePrice).toLocaleString(
-            'en-LK',
-            {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            }
-        )
+    const formatPrice = (price) => {
+        return Number(price).toLocaleString('en-LK', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        })
     }
 
-const handleAddAddOn = async (data) => {
-    await createAddOn(data)
+const handleAddPackage = async (data) => {
+    await createPackage(data)
 
     setShowAddModal(false)
     setLoading(true)
@@ -131,19 +120,19 @@ const handleAddAddOn = async (data) => {
     setRefreshKey((prev) => prev + 1)
 }
 
-const handleEditAddOn = async (data) => {
-    await updateAddOn(editingAddOn.id, data)
+const handleEditPackage = async (data) => {
+    await updatePackage(editingPackage.id, data)
 
-    setEditingAddOn(null)
+    setEditingPackage(null)
     setLoading(true)
     setError('')
     setRefreshKey((prev) => prev + 1)
 }
 
-const handleDeleteAddOn = async () => {
-    await deleteAddOn(deletingAddOn.id)
+const handleDeletePackage = async () => {
+    await deletePackage(deletingPackage.id)
 
-    setDeletingAddOn(null)
+    setDeletingPackage(null)
     setLoading(true)
     setError('')
 
@@ -153,9 +142,10 @@ const handleDeleteAddOn = async () => {
     return (
         <section className="p-5 text-[#3B3A63]">
 
+
             <div className="mb-8 flex items-center justify-between gap-4">
 
-                <label className="flex h-9 w-full items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
+                <label className="flex h-9 w-full max-w-[550px] items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
 
                     <MdSearch className="text-lg text-[#3B3A63]/60" />
 
@@ -164,73 +154,78 @@ const handleDeleteAddOn = async () => {
                         value={query}
                         onChange={handleSearch}
                         placeholder="Search by name or category..."
-                        aria-label="Search add-ons"
                         className="w-full bg-transparent text-xs outline-none placeholder:text-[#3B3A63]/50"
                     />
 
                 </label>
 
                 <button
-                    type="button"
-                    onClick={() => setShowAddModal(true)}
-                    className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
                 >
-                    <MdAdd className="text-base" />
-                    Add New
+                <MdAdd className="text-base" />
+                Add New
                 </button>
 
             </div>
 
+
             <div className="overflow-x-auto rounded-lg border border-[#3B3A63]/60 bg-[#faf7f0]">
 
-                <div className="min-w-[800px]">
+                <div className="min-w-[900px]">
+
 
                     <div className={`grid ${COLS} items-center bg-[#D9D7DA] px-4 py-4 text-[10px] font-semibold uppercase`}>
 
                         <span>#</span>
+                        <span>Category</span>
                         <span>Name</span>
-                        <span>Description</span>
-
+                        <span>Event Type</span>
                         <span className="text-center">
-                            Price
+                            Base Price
                         </span>
-
+                        <span className="text-center">
+                            Recommended
+                        </span>
                         <span className="text-center">
                             Order
                         </span>
-
                         <span className="text-center">
                             Active
                         </span>
-
                         <span className="text-center">
                             Action
                         </span>
 
                     </div>
 
+
                     {loading && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            Loading add-ons…
+                            Loading packages…
                         </p>
                     )}
 
+
                     {!loading && error && (
-                        <p className="py-10 text-center text-sm text-red-600">
+                        <p className="py-10 text-center text-sm text-[#b00020]">
                             {error}
                         </p>
                     )}
 
+
                     {!loading && !error && rows.length === 0 && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            No add-ons found.
+                            No packages found.
                         </p>
                     )}
 
-                    {!loading && !error && rows.map((addOn, index) => (
+
+                    {!loading && !error && rows.map((pkg, index) => (
 
                         <div
-                            key={addOn.id}
+                            key={pkg.id}
                             className={`grid ${COLS} items-center px-4 py-5 text-xs transition ${
                                 index % 2 === 0
                                     ? 'bg-[#faf7f0]'
@@ -238,50 +233,62 @@ const handleDeleteAddOn = async () => {
                             } hover:bg-[#D9D9D9]/30`}
                         >
 
-                            
 
                             <span className="text-[#3B3A63]/60">
                                 {start + index + 1}
                             </span>
 
-                            
 
-                            <span className="break-words pr-3">
-                                {addOn.name}
+                            <span className="break-words pr-2">
+                                {pkg.categoryName}
                             </span>
 
-                            
 
-                            <span
-                                title={addOn.description}
-                                className="truncate pr-4 text-[#3B3A63]/70"
-                            >
-                                {addOn.description || '—'}
+                            <span className="break-words pr-2 text-[#3B3A63]/80">
+                                {pkg.name}
                             </span>
 
-                            
+
+                            <span className="break-words pr-2 text-[#3B3A63]/80">
+                                {pkg.eventType}
+                            </span>
+
 
                             <span className="text-center tabular-nums">
-                                {formatPrice(addOn)}
+                                {formatPrice(pkg.basePrice)}
                             </span>
 
-                            
 
-                            <span className="whitespace-nowrap text-center">
-                                {addOn.displayOrder}
+                            <div className="flex justify-center">
+
+                                <span className={`rounded-full border px-2.5 py-0.5 text-[10px] ${
+                                    pkg.isRecommended
+                                        ? 'border-teal-200 bg-teal-50 text-teal-600'
+                                        : 'border-pink-200 bg-pink-50 text-pink-500'
+                                }`}>
+
+                                    {pkg.isRecommended
+                                        ? 'Yes'
+                                        : 'No'}
+
+                                </span>
+
+                            </div>
+
+
+                            <span className="text-center">
+                                {pkg.displayOrder}
                             </span>
-
-                            
 
                             <div className="flex justify-center">
 
                                 <span className={`rounded border px-2 py-1 text-[10px] ${
-                                    addOn.isActive
+                                    pkg.isActive
                                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                         : 'border-red-200 bg-red-50 text-red-600'
                                 }`}>
 
-                                    {addOn.isActive
+                                    {pkg.isActive
                                         ? 'Active'
                                         : 'Inactive'}
 
@@ -289,25 +296,24 @@ const handleDeleteAddOn = async () => {
 
                             </div>
 
-                            
 
                             <div className="flex items-center justify-center gap-3">
 
                                 <button
-                                    type="button"
-                                    onClick={() => setEditingAddOn(addOn)}
-                                    title="Edit add-on"
-                                    aria-label={`Edit ${addOn.name}`}
-                                    className="cursor-pointer text-base text-[#6B4BB6] hover:text-[#3B3A63]"
+                                type="button"
+                                onClick={() => setEditingPackage(pkg)}
+                                title="Edit package"
+                                aria-label={`Edit ${pkg.name}`}
+                                className="cursor-pointer text-base text-[#6B4BB6] hover:text-[#3B3A63]"
                                 >
                                     <MdEdit />
                                 </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => setDeletingAddOn(addOn)}
-                                    title="Deactivate add-on"
-                                    aria-label={`Deactivate ${addOn.name}`}
+                                    onClick={() => setDeletingPackage(pkg)}
+                                    title="Deactivate package"
+                                    aria-label={`Deactivate ${pkg.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
                                     <MdDeleteOutline />
@@ -319,19 +325,15 @@ const handleDeleteAddOn = async () => {
 
                     ))}
 
-                    
 
                     <div className="flex items-center justify-between bg-[#D9D7DA] px-4 py-3">
 
                         <div className="flex items-center gap-1.5">
 
-                            
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    handlePageChange(page - 1)
-                                }
+                                onClick={() => handlePageChange(page - 1)}
                                 disabled={page === 1 || loading}
                                 aria-label="Previous page"
                                 className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 disabled:cursor-not-allowed disabled:opacity-40"
@@ -339,7 +341,6 @@ const handleDeleteAddOn = async () => {
                                 <MdChevronLeft />
                             </button>
 
-                            
 
                             {Array.from(
                                 { length: totalPages },
@@ -349,9 +350,7 @@ const handleDeleteAddOn = async () => {
                                 <button
                                     key={n}
                                     type="button"
-                                    onClick={() =>
-                                        handlePageChange(n)
-                                    }
+                                    onClick={() => handlePageChange(n)}
                                     disabled={loading}
                                     className={`grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 text-xs ${
                                         page === n
@@ -364,17 +363,11 @@ const handleDeleteAddOn = async () => {
 
                             ))}
 
-                            
 
                             <button
                                 type="button"
-                                onClick={() =>
-                                    handlePageChange(page + 1)
-                                }
-                                disabled={
-                                    page >= totalPages ||
-                                    loading
-                                }
+                                onClick={() => handlePageChange(page + 1)}
+                                disabled={page >= totalPages || loading}
                                 aria-label="Next page"
                                 className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 disabled:cursor-not-allowed disabled:opacity-40"
                             >
@@ -383,7 +376,6 @@ const handleDeleteAddOn = async () => {
 
                         </div>
 
-                        
 
                         <div className="flex items-center gap-2">
 
@@ -410,35 +402,36 @@ const handleDeleteAddOn = async () => {
 
             </div>
 
-            
+
 
 {showAddModal && (
-    <AddOnModal
+    <AddPackageModal
         onClose={() => setShowAddModal(false)}
-        onSave={handleAddAddOn}
+        onSave={handleAddPackage}
     />
 )}
 
 
 
-{editingAddOn && (
-    <AddOnModal
-        addOnData={editingAddOn}
-        onClose={() => setEditingAddOn(null)}
-        onSave={handleEditAddOn}
+{editingPackage && (
+    <AddPackageModal
+        packageData={editingPackage}
+        onClose={() => setEditingPackage(null)}
+        onSave={handleEditPackage}
     />
 )}
 
 
-
-{deletingAddOn && (
+{deletingPackage && (
     <DeleteConfirmModal
-        title="Deactivate Add-on"
-        itemName={deletingAddOn.name}
-        onClose={() => setDeletingAddOn(null)}
-        onConfirm={handleDeleteAddOn}
+        title="Deactivate Package"
+        itemName={deletingPackage.name}
+        onClose={() => setDeletingPackage(null)}
+        onConfirm={handleDeletePackage}
     />
 )}
+
+
 
         </section>
     )

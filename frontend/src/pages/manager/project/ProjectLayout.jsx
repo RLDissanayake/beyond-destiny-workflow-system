@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { ProjectProvider } from './projectStore';
@@ -22,18 +21,9 @@ export function AppIcon({ name, size = 20, className = '' }) {
     };
 
     return (
-        <svg
-            aria-hidden="true"
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={className}
-        >
+        <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+            className={className}>
             {icons[name] || icons.person}
         </svg>
     );
@@ -49,40 +39,25 @@ export const cardClass =
     'rounded-[7px] border border-[#aaa5b6] bg-white p-4 shadow-[0_2px_3px_#00000026]';
 
 function LayoutContent() {
-
     const [notification, setNotification] = useState('');
 
     return (
         <div className="w-full min-w-0 font-['Inter',Arial,sans-serif] text-[#3B3A63]">
-
             <Outlet context={{ notify: setNotification }} />
 
             {notification && (
-                <div
-                    role="status"
-                    className="fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-4 rounded-lg border border-[#3B3A63] bg-white p-4 shadow-xl"
-                >
+                <div role="status" className="fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-4 rounded-lg border border-[#3B3A63] bg-white p-4 shadow-xl">
                     <span>{notification}</span>
-
-                    <button
-                        type="button"
-                        aria-label="Dismiss"
-                        onClick={() => setNotification('')}
-                        className="font-bold"
-                    >
-                        ✕
-                    </button>
-
+                    <button type="button" aria-label="Dismiss" onClick={() => setNotification('')} className="font-bold">✕</button>
                 </div>
             )}
-
         </div>
     );
 }
 
-export default function ProjectLayout() {
+export default function ProjectLayout({ readOnly = false }) {
     return (
-        <ProjectProvider>
+        <ProjectProvider readOnly={readOnly}>
             <LayoutContent />
         </ProjectProvider>
     );

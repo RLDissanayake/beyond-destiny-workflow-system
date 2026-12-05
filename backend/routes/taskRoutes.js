@@ -1,13 +1,16 @@
-
 import express from "express";
 import pool from "../db.js";
 import authenticateToken from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
 import {
     assertCorePrerequisites,
-    assertTaskCanBeAdded,
-    syncProjectStage
+    syncProjectStage,
+    getTaskBlockingInfo,
+    getTaskStage,
+    getCoreStages
 } from "../services/workflowService.js";
+
+import { createAssignedTask, validId, fail } from "../services/taskAssignmentService.js";
 
 const router = express.Router();
 
@@ -20,26 +23,6 @@ const staffOnly = [
     authenticateToken,
     authorizeRoles("Staff")
 ];
-
-const priorities = [
-    "Low",
-    "Medium",
-    "High",
-    "Urgent"
-];
-
-function validId(value) {
-    const id = Number(value);
-    return Number.isInteger(id) &&
-        id > 0 &&
-        id <= 2147483647;
-}
-
-function fail(status, message) {
-    const error = new Error(message);
-    error.httpStatus = status;
-    throw error;
-}
 
 function handleError(res, error) {
     if (error.httpStatus) {
@@ -100,6 +83,12 @@ const taskQuery = `
         p.project_code,
         p.project_name,
         p.client_id,
+        (
+        SELECT MAX(h.change_date)
+        FROM task_status_history h
+        WHERE h.task_id = t.task_id
+        AND h.new_status = 'Completed'
+        ) AS completed_at,
 
         COALESCE(
             (
@@ -143,7 +132,12 @@ router.get("/", ...managerOnly, async (req, res) => {
                      t.task_id DESC
         `);
 
-        return res.status(200).json(result.rows);
+        const tasks = await getTaskBlockingInfo(
+            pool,
+            result.rows
+        );
+
+        return res.status(200).json(tasks);
 
     } catch (error) {
         return handleError(res, error);
@@ -151,186 +145,19 @@ router.get("/", ...managerOnly, async (req, res) => {
 });
 
 router.post("/", ...managerOnly, async (req, res) => {
-
-    const {
-        project_id,
-        task_type_id,
-        staff_id,
-        title,
-        description,
-        deadline,
-        priority = "Medium"
-    } = req.body;
-
-    if (
-        !validId(project_id) ||
-        !validId(task_type_id) ||
-        !validId(staff_id)
-    ) {
-        return res.status(400).json({
-            message: "Select a valid project, task type and staff member."
-        });
-    }
-
-    if (!priorities.includes(priority)) {
-        return res.status(400).json({
-            message: "Invalid priority."
-        });
-    }
-
-    if (!deadline || typeof deadline !== "string") {
-        return res.status(400).json({
-            message: "Task deadline is required."
-        });
-    }
-
-    if (!validId(req.user?.user_id)) {
-        return res.status(401).json({
-            message: "Invalid user session."
-        });
-    }
-
-
-    const taskDeadline =
-        /^\d{4}-\d{2}-\d{2}$/.test(deadline)
-            ? `${deadline}T23:59:59+05:30`
-            : deadline;
-
     try {
-
-        const result = await transaction(async (db) => {
-
-            // Verify project
-
-            const projectResult = await db.query(
-                `SELECT project_id, current_stage
-                 FROM projects
-                 WHERE project_id = $1
-                 FOR UPDATE`,
-                [project_id]
-            );
-
-            if (!projectResult.rows.length) {
-                fail(404, "Project not found.");
-            }
-
-            if (
-                projectResult.rows[0].current_stage
-                    === "Done & Dusted"
-            ) {
-                fail(409, "This project is already completed.");
-            }
-
-            // Verify task type
-
-            const typeResult = await db.query(
-                `SELECT *
-                 FROM task_types
-                 WHERE task_type_id = $1`,
-                [task_type_id]
-            );
-
-            if (!typeResult.rows.length) {
-                fail(404, "Task type not found.");
-            }
-            assertTaskCanBeAdded(
-                projectResult.rows[0].current_stage,
-                typeResult.rows[0].type_name
-            );
-
-
-            const staffResult = await db.query(
-                `SELECT s.staff_id
-                 FROM staff s
-                 JOIN users u ON s.user_id = u.user_id
-                 JOIN roles r ON u.role_id = r.role_id
-                 WHERE s.staff_id = $1
-                   AND s.is_active = TRUE
-                   AND u.is_active = TRUE
-                   AND r.role_name = 'Staff'`,
-                [staff_id]
-            );
-
-            if (!staffResult.rows.length) {
-                fail(404, "Active staff member not found.");
-            }
-
-
-
-            const taskResult = await db.query(
-                `INSERT INTO tasks (
-                    project_id,
-                    task_type_id,
-                    title,
-                    description,
-                    priority,
-                    is_urgent,
-                    status,
-                    deadline
-                 )
-                 VALUES (
-                    $1, $2, $3, $4, $5,
-                    $6, 'Not Started', $7
-                 )
-                 RETURNING *`,
-                [
-                    project_id,
-                    task_type_id,
-                    title?.trim() ||
-                        typeResult.rows[0].type_name,
-                    description || null,
-                    priority,
-                    priority === "Urgent",
-                    taskDeadline
-                ]
-            );
-
-            const task = taskResult.rows[0];
-
-            const assignmentResult = await db.query(
-                `INSERT INTO task_assignments (
-                    task_id,
-                    staff_id,
-                    assignment_status
-                 )
-                 VALUES ($1, $2, 'Assigned')
-                 RETURNING *`,
-                [task.task_id, staff_id]
-            );
-
-
-            await db.query(
-                `INSERT INTO task_status_history (
-                    task_id,
-                    previous_status,
-                    new_status,
-                    changed_by_user_id,
-                    note
-                 )
-                 VALUES ($1, NULL, 'Not Started', $2, $3)`,
-                [
-                    task.task_id,
-                    req.user.user_id,
-                    "Task created and assigned by Manager."
-                ]
-            );
-
-            return {
-                task,
-                assignment: assignmentResult.rows[0]
-            };
-        });
-
+        const data = req.body || {};
+        const result = await transaction(db =>
+            createAssignedTask(db, data.project_id, data, req.user?.user_id)
+        );
         return res.status(201).json({
             message: "Task assigned successfully.",
             ...result
         });
-
     } catch (error) {
         return handleError(res, error);
     }
 });
-
 
 router.get("/my", ...staffOnly, async (req, res) => {
 
@@ -356,12 +183,210 @@ router.get("/my", ...staffOnly, async (req, res) => {
             [req.user.user_id]
         );
 
-        return res.status(200).json(result.rows);
+        const tasks = await getTaskBlockingInfo(
+            pool,
+            result.rows
+        );
+
+        return res.status(200).json(tasks);
 
     } catch (error) {
         return handleError(res, error);
     }
 });
+router.get("/:id/details", authenticateToken, async (req, res) => {
+    const taskId = Number(req.params.id);
+    const userId = req.user?.user_id;
+    const role = String(req.user?.role || "").toLowerCase();
+
+    if (!validId(taskId)) {
+        return res.status(400).json({
+            message: "Invalid task ID."
+        });
+    }
+
+    if (!validId(userId)) {
+        return res.status(401).json({
+            message: "Invalid user session."
+        });
+    }
+
+    if (!["manager", "staff"].includes(role)) {
+        return res.status(403).json({
+            message: "Access denied."
+        });
+    }
+
+    try {
+        const result = await pool.query(
+            `${taskQuery}
+             WHERE t.task_id = $1
+             AND (
+                 $2::boolean = TRUE
+                 OR EXISTS (
+                     SELECT 1
+                     FROM task_assignments a
+                     JOIN staff s ON a.staff_id = s.staff_id
+                     JOIN users u ON s.user_id = u.user_id
+                     WHERE a.task_id = t.task_id
+                       AND s.user_id = $3
+                       AND a.end_date IS NULL
+                       AND s.is_active = TRUE
+                       AND u.is_active = TRUE
+                 )
+             )`,
+            [taskId, role === "manager", userId]
+        );
+
+        if (!result.rows.length) {
+            return res.status(404).json({
+                message: "Task not found."
+            });
+        }
+
+        const [task] = await getTaskBlockingInfo(
+            pool,
+            result.rows
+        );
+
+        const projectResult = await pool.query(
+            `SELECT
+                p.event_date::text AS event_date,
+                CONCAT_WS(
+                    ' & ',
+                    c.groom_full_name,
+                    c.bride_full_name
+                ) AS couple_name,
+                COALESCE(
+                    pk.name,
+                    c.selected_package
+                ) AS package_name,
+                pk.description AS package_description,
+                pk.items AS package_items,
+                pk.inclusions AS package_inclusions
+             FROM projects p
+             JOIN clients c ON p.client_id = c.client_id
+             LEFT JOIN packages pk
+                ON c.package_id = pk.package_id
+             WHERE p.project_id = $1`,
+            [task.project_id]
+        );
+
+        const project = projectResult.rows[0] || {};
+
+        const stages = await getCoreStages(
+            pool,
+            task.project_id
+        );
+
+        const projectTasksResult = await pool.query(
+            `${taskQuery}
+             WHERE t.project_id = $1
+             ORDER BY t.task_id ASC`,
+            [task.project_id]
+        );
+
+        const stageOrder = [
+            "Filtering",
+            "Selecting",
+            "Editing",
+            "Retouching"
+        ];
+
+        const stageRank = type => {
+            const index = stageOrder.indexOf(
+                getTaskStage(type)
+            );
+
+            return index === -1
+                ? stageOrder.length
+                : index;
+        };
+
+        const projectTasks = projectTasksResult.rows.sort(
+            (a, b) =>
+                stageRank(a.task_type) -
+                stageRank(b.task_type) ||
+                Number(a.task_id) - Number(b.task_id)
+        );
+
+        const currentStage = getTaskStage(task.task_type);
+
+        const currentIndex = stageOrder.indexOf(
+            currentStage
+        );
+
+        const previousStages = stages.slice(
+            0,
+            Math.max(0, currentIndex)
+        );
+
+        const previousStage = task.is_blocked
+            ? previousStages.find(
+                stage => stage.status !== "Completed"
+            )
+            : previousStages[previousStages.length - 1];
+
+        let previousTask = null;
+
+        if (previousStage) {
+            const dependencyTasks = projectTasks.filter(
+                item =>
+                    getTaskStage(item.task_type) ===
+                    previousStage.stage
+            );
+
+            const assignedNames = [
+                ...new Set(
+                    dependencyTasks.flatMap(item =>
+                        (item.assigned_staff || [])
+                            .map(staff => staff.staff_name)
+                            .filter(Boolean)
+                    )
+                )
+            ];
+
+            previousTask = {
+                title: previousStage.stage,
+                task_type: previousStage.stage,
+                status: previousStage.status,
+                assignee_name:
+                    assignedNames.join(", ") || "Not assigned"
+            };
+        }
+
+        const completedStages = stages.filter(
+            stage => stage.status === "Completed"
+        ).length;
+
+        return res.status(200).json({
+            task: {
+                ...task,
+                ...project
+            },
+            previous_task: previousTask,
+            workflow: stages,
+            progress: Math.round(
+                completedStages / stages.length * 100
+            ),
+            task_position: projectTasks.findIndex(
+                item =>
+                    Number(item.task_id) === taskId
+            ) + 1,
+            total_tasks: projectTasks.length,
+            can_update:
+                role === "staff" &&
+                !task.is_blocked &&
+                ["Not Started", "In Progress"].includes(
+                    task.status
+                )
+        });
+
+    } catch (error) {
+        return handleError(res, error);
+    }
+});
+
 
 router.patch("/:id", ...staffOnly, async (req, res) => {
 

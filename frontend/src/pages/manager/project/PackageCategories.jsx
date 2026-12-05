@@ -3,45 +3,38 @@ import {
     MdAdd, MdSearch, MdEdit, MdDeleteOutline,
     MdChevronLeft, MdChevronRight,
 } from 'react-icons/md'
-
-import { getPackages,createPackage, updatePackage, deletePackage, } from '../../services/packageService'
-import AddPackageModal from '../../components/manager/AddPackageModal'
-import DeleteConfirmModal from '../../components/common/DeleteConfirmModal'
-
-const COLS = 'grid-cols-[0.4fr_1.5fr_1.3fr_1.2fr_1.1fr_1.1fr_0.6fr_0.8fr_0.8fr]'
-
-export default function Packages() {
+import { getCategories, createCategory, updateCategory, deleteCategory } from '../../../services/categoryService'
+import AddCategoryModal from '../../../components/manager/AddCategoryModal'
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal'
 
 
+const COLS = 'grid-cols-[0.4fr_1.8fr_2.4fr_0.7fr_0.9fr_1.2fr_0.8fr]'
+
+export default function PackageCategories() {
     const [query, setQuery] = useState('')
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [showAddModal, setShowAddModal] = useState(false)
-    const [editingPackage, setEditingPackage] = useState(null)
-    const [deletingPackage, setDeletingPackage] = useState(null)
-
+    const [editingCategory, setEditingCategory] = useState(null)
+    const [deletingCategory, setDeletingCategory] = useState(null)
     const [refreshKey, setRefreshKey] = useState(0)
-
-
 
     const [rows, setRows] = useState([])
     const [total, setTotal] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
-
     useEffect(() => {
         let ignore = false
 
-        getPackages({
+        getCategories({
             search: query,
             page,
             limit: pageSize,
         })
             .then((data) => {
                 if (ignore) return
-
-                setRows(data.packages)
+                setRows(data.categories)
                 setTotal(data.total)
                 setError('')
             })
@@ -55,21 +48,14 @@ export default function Packages() {
         return () => {
             ignore = true
         }
+    }, [query, page, pageSize,refreshKey])
 
-    }, [query, page, pageSize, refreshKey])
-
-
-    const totalPages = Math.max(
-        1,
-        Math.ceil(total / pageSize)
-    )
-
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
     const start = (page - 1) * pageSize
 
 
     const handleSearch = (e) => {
         if (e.target.value === query) return
-
         setLoading(true)
         setError('')
         setQuery(e.target.value)
@@ -79,7 +65,6 @@ export default function Packages() {
 
     const handlePageSize = (e) => {
         const size = Number(e.target.value)
-
         if (size === pageSize) return
 
         setLoading(true)
@@ -87,7 +72,6 @@ export default function Packages() {
         setPageSize(size)
         setPage(1)
     }
-
 
     const handlePageChange = (newPage) => {
         if (
@@ -101,38 +85,31 @@ export default function Packages() {
         setPage(newPage)
     }
 
+    const handleAddCategory = async (data) => {
+        await createCategory(data)
 
-    const formatPrice = (price) => {
-        return Number(price).toLocaleString('en-LK', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        })
+        setShowAddModal(false)
+        setLoading(true)
+        setError('')
+        setQuery('')
+        setPage(1)
+        setRefreshKey((prev) => prev + 1)
     }
 
-const handleAddPackage = async (data) => {
-    await createPackage(data)
+    const handleEditCategory = async (data) => {
+        await updateCategory(editingCategory.id, data)
 
-    setShowAddModal(false)
-    setLoading(true)
-    setError('')
-    setQuery('')
-    setPage(1)
-    setRefreshKey((prev) => prev + 1)
+        setEditingCategory(null)
+        setLoading(true)
+        setError('')
+        setRefreshKey((prev) => prev + 1)
 }
 
-const handleEditPackage = async (data) => {
-    await updatePackage(editingPackage.id, data)
 
-    setEditingPackage(null)
-    setLoading(true)
-    setError('')
-    setRefreshKey((prev) => prev + 1)
-}
+const handleDeleteCategory = async () => {
+    await deleteCategory(deletingCategory.id)
 
-const handleDeletePackage = async () => {
-    await deletePackage(deletingPackage.id)
-
-    setDeletingPackage(null)
+    setDeletingCategory(null)
     setLoading(true)
     setError('')
 
@@ -142,10 +119,9 @@ const handleDeletePackage = async () => {
     return (
         <section className="p-5 text-[#3B3A63]">
 
+            <div className="mb-5 flex items-center gap-4">
 
-            <div className="mb-8 flex items-center justify-between gap-4">
-
-                <label className="flex h-9 w-full max-w-[550px] items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
+                <label className="flex h-9 flex-1 items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
 
                     <MdSearch className="text-lg text-[#3B3A63]/60" />
 
@@ -153,16 +129,15 @@ const handleDeletePackage = async () => {
                         type="text"
                         value={query}
                         onChange={handleSearch}
-                        placeholder="Search by name or category..."
+                        placeholder="Search by name or description..."
                         className="w-full bg-transparent text-xs outline-none placeholder:text-[#3B3A63]/50"
                     />
 
                 </label>
 
                 <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
+                    onClick={() => setShowAddModal(true)}
+                    className="flex h-9 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
                 >
                 <MdAdd className="text-base" />
                 Add New
@@ -170,43 +145,28 @@ const handleDeletePackage = async () => {
 
             </div>
 
-
             <div className="overflow-x-auto rounded-lg border border-[#3B3A63]/60 bg-[#faf7f0]">
 
-                <div className="min-w-[900px]">
-
+                <div className="min-w-[720px]">
 
                     <div className={`grid ${COLS} items-center bg-[#D9D7DA] px-4 py-4 text-[10px] font-semibold uppercase`}>
 
                         <span>#</span>
-                        <span>Category</span>
                         <span>Name</span>
-                        <span>Event Type</span>
-                        <span className="text-center">
-                            Base Price
-                        </span>
-                        <span className="text-center">
-                            Recommended
-                        </span>
-                        <span className="text-center">
-                            Order
-                        </span>
-                        <span className="text-center">
-                            Active
-                        </span>
-                        <span className="text-center">
-                            Action
-                        </span>
+                        <span>Description</span>
+                        <span className="text-center">Order</span>
+                        <span className="text-center">Active</span>
+                        <span className="text-center">Created On</span>
+                        <span className="text-center">Action</span>
 
                     </div>
 
 
                     {loading && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            Loading packages…
+                            Loading categories…
                         </p>
                     )}
-
 
                     {!loading && error && (
                         <p className="py-10 text-center text-sm text-[#b00020]">
@@ -214,23 +174,18 @@ const handleDeletePackage = async () => {
                         </p>
                     )}
 
-
                     {!loading && !error && rows.length === 0 && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            No packages found.
+                            No categories found.
                         </p>
                     )}
 
 
-                    {!loading && !error && rows.map((pkg, index) => (
+                    {!loading && !error && rows.map((category, index) => (
 
                         <div
-                            key={pkg.id}
-                            className={`grid ${COLS} items-center px-4 py-5 text-xs transition ${
-                                index % 2 === 0
-                                    ? 'bg-[#faf7f0]'
-                                    : 'bg-white'
-                            } hover:bg-[#D9D9D9]/30`}
+                            key={category.id}
+                            className={`grid ${COLS} items-center border-b border-[#3B3A63]/20 px-4 py-5 text-xs transition hover:bg-[#D9D9D9]/30`}
                         >
 
 
@@ -238,57 +193,27 @@ const handleDeletePackage = async () => {
                                 {start + index + 1}
                             </span>
 
-
-                            <span className="break-words pr-2">
-                                {pkg.categoryName}
+                            <span className="pr-3">
+                                {category.name}
                             </span>
 
-
-                            <span className="break-words pr-2 text-[#3B3A63]/80">
-                                {pkg.name}
+                            <span className="pr-3 text-[11px] text-[#3B3A63]/70">
+                                {category.description}
                             </span>
-
-
-                            <span className="break-words pr-2 text-[#3B3A63]/80">
-                                {pkg.eventType}
-                            </span>
-
-
-                            <span className="text-center tabular-nums">
-                                {formatPrice(pkg.basePrice)}
-                            </span>
-
-
-                            <div className="flex justify-center">
-
-                                <span className={`rounded-full border px-2.5 py-0.5 text-[10px] ${
-                                    pkg.isRecommended
-                                        ? 'border-teal-200 bg-teal-50 text-teal-600'
-                                        : 'border-pink-200 bg-pink-50 text-pink-500'
-                                }`}>
-
-                                    {pkg.isRecommended
-                                        ? 'Yes'
-                                        : 'No'}
-
-                                </span>
-
-                            </div>
-
 
                             <span className="text-center">
-                                {pkg.displayOrder}
+                                {category.displayOrder}
                             </span>
 
                             <div className="flex justify-center">
 
                                 <span className={`rounded border px-2 py-1 text-[10px] ${
-                                    pkg.isActive
+                                    category.isActive
                                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                         : 'border-red-200 bg-red-50 text-red-600'
                                 }`}>
 
-                                    {pkg.isActive
+                                    {category.isActive
                                         ? 'Active'
                                         : 'Inactive'}
 
@@ -297,26 +222,31 @@ const handleDeletePackage = async () => {
                             </div>
 
 
+                            <span className="text-center text-[11px] text-[#3B3A63]/70">
+                                {category.createdAt}
+                            </span>
+
+
                             <div className="flex items-center justify-center gap-3">
 
                                 <button
-                                type="button"
-                                onClick={() => setEditingPackage(pkg)}
-                                title="Edit package"
-                                aria-label={`Edit ${pkg.name}`}
-                                className="cursor-pointer text-base text-[#6B4BB6] hover:text-[#3B3A63]"
+                                    type="button"
+                                    onClick={() => setEditingCategory(category)}
+                                    title="Edit category"
+                                    aria-label={`Edit ${category.name}`}
+                                    className="cursor-pointer text-base text-[#6B4BB6] hover:text-[#3B3A63]"
                                 >
-                                    <MdEdit />
+                                <MdEdit />
                                 </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => setDeletingPackage(pkg)}
-                                    title="Deactivate package"
-                                    aria-label={`Deactivate ${pkg.name}`}
+                                    onClick={() => setDeletingCategory(category)}
+                                    title="Deactivate category"
+                                    aria-label={`Deactivate ${category.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
-                                    <MdDeleteOutline />
+                                <MdDeleteOutline />
                                 </button>
 
                             </div>
@@ -325,14 +255,11 @@ const handleDeletePackage = async () => {
 
                     ))}
 
-
-                    <div className="flex items-center justify-between bg-[#D9D7DA] px-4 py-3">
+                    <div className="flex items-center justify-between px-4 py-3">
 
                         <div className="flex items-center gap-1.5">
 
-
                             <button
-                                type="button"
                                 onClick={() => handlePageChange(page - 1)}
                                 disabled={page === 1 || loading}
                                 aria-label="Previous page"
@@ -349,7 +276,6 @@ const handleDeletePackage = async () => {
 
                                 <button
                                     key={n}
-                                    type="button"
                                     onClick={() => handlePageChange(n)}
                                     disabled={loading}
                                     className={`grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 text-xs ${
@@ -363,9 +289,7 @@ const handleDeletePackage = async () => {
 
                             ))}
 
-
                             <button
-                                type="button"
                                 onClick={() => handlePageChange(page + 1)}
                                 disabled={page >= totalPages || loading}
                                 aria-label="Next page"
@@ -375,7 +299,6 @@ const handleDeletePackage = async () => {
                             </button>
 
                         </div>
-
 
                         <div className="flex items-center gap-2">
 
@@ -402,36 +325,29 @@ const handleDeletePackage = async () => {
 
             </div>
 
+            {showAddModal && (
+                <AddCategoryModal
+                    onClose={() => setShowAddModal(false)}
+                    onSave={handleAddCategory}
+                />
+            )}
 
+            {editingCategory && (
+                <AddCategoryModal
+                    category={editingCategory}
+                    onClose={() => setEditingCategory(null)}
+                    onSave={handleEditCategory}
+                />
+            )}
 
-{showAddModal && (
-    <AddPackageModal
-        onClose={() => setShowAddModal(false)}
-        onSave={handleAddPackage}
-    />
-)}
-
-
-
-{editingPackage && (
-    <AddPackageModal
-        packageData={editingPackage}
-        onClose={() => setEditingPackage(null)}
-        onSave={handleEditPackage}
-    />
-)}
-
-
-{deletingPackage && (
-    <DeleteConfirmModal
-        title="Deactivate Package"
-        itemName={deletingPackage.name}
-        onClose={() => setDeletingPackage(null)}
-        onConfirm={handleDeletePackage}
-    />
-)}
-
-
+            {deletingCategory && (
+                <DeleteConfirmModal
+                    title="Deactivate Package Type"
+                    itemName={deletingCategory.name}
+                    onClose={() => setDeletingCategory(null)}
+                    onConfirm={handleDeleteCategory}
+                />
+            )}
 
         </section>
     )

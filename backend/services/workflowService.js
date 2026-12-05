@@ -1,4 +1,3 @@
-
 export const WORKFLOW_STAGES = [
     "Filtering",
     "Selecting",
@@ -22,6 +21,7 @@ const TASK_STAGE_MAP = {
     "selecting": "Selecting",
     "selection": "Selecting",
     "photo selection": "Selecting",
+    "photo selecting": "Selecting",
 
     "editor": "Editing",
     "editing": "Editing",
@@ -94,27 +94,68 @@ export async function getCoreStages(db, projectId) {
         };
     });
 }
+function getIncompletePrerequisite(stages, taskType) {
+    const stage = getTaskStage(taskType);
 
-// Prevent starting a task before previous
-// automatic workflow stages are completed
+    if (!stage) return null;
+
+    const stageIndex = AUTO_STAGES.indexOf(stage);
+
+    return stages
+        .slice(0, stageIndex)
+        .find(item => item.status !== "Completed") || null;
+}
+
+export async function getTaskBlockingInfo(db, tasks) {
+    const projectStages = new Map();
+
+    const projectIds = [...new Set(
+        tasks
+            .filter(task =>
+                task.status === "Not Started" &&
+                getTaskStage(task.task_type)
+            )
+            .map(task => task.project_id)
+    )];
+
+    for (const projectId of projectIds) {
+        projectStages.set(
+            projectId,
+            await getCoreStages(db, projectId)
+        );
+    }
+
+    return tasks.map(task => {
+        const stages = projectStages.get(task.project_id);
+
+        const incompleteStage =
+            task.status === "Not Started" && stages
+                ? getIncompletePrerequisite(stages, task.task_type)
+                : null;
+
+        return {
+            ...task,
+            is_blocked: Boolean(incompleteStage),
+            blocked_reason: incompleteStage
+                ? `Waiting for ${incompleteStage.stage}`
+                : null
+        };
+    });
+}
 
 export async function assertCorePrerequisites(
     db,
     projectId,
     taskType
 ) {
-
-    const stage = getTaskStage(taskType);
-
-    if (!stage) return;
+    if (!getTaskStage(taskType)) return;
 
     const stages = await getCoreStages(db, projectId);
 
-    const stageIndex = AUTO_STAGES.indexOf(stage);
-
-    const incompleteStage = stages
-        .slice(0, stageIndex)
-        .find(item => item.status !== "Completed");
+    const incompleteStage = getIncompletePrerequisite(
+        stages,
+        taskType
+    );
 
     if (incompleteStage) {
         conflict(
@@ -122,7 +163,6 @@ export async function assertCorePrerequisites(
         );
     }
 }
-
 export function assertTaskCanBeAdded(
     currentStage,
     taskType

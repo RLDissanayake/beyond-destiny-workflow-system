@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react'
 import {
-    MdAdd, MdSearch, MdEdit, MdDeleteOutline,
-    MdChevronLeft, MdChevronRight,
+    MdAdd, MdSearch, MdEdit, MdDeleteOutline, MdChevronLeft, MdChevronRight,
 } from 'react-icons/md'
-import { getCategories, createCategory, updateCategory, deleteCategory } from '../../services/categoryService'
-import AddCategoryModal from '../../components/manager/AddCategoryModal'
-import DeleteConfirmModal from '../../components/common/DeleteConfirmModal'
 
+import { getAddOns, createAddOn, updateAddOn, deleteAddOn, } from '../../../services/addOnService'
 
-const COLS = 'grid-cols-[0.4fr_1.8fr_2.4fr_0.7fr_0.9fr_1.2fr_0.8fr]'
+import AddOnModal from '../../../components/manager/AddOnModal'
+import DeleteConfirmModal from '../../../components/common/DeleteConfirmModal'
 
-export default function PackageCategories() {
+const COLS =
+    'grid-cols-[0.4fr_2.5fr_3fr_1fr_0.7fr_0.9fr_0.9fr]'
+
+export default function AddOns() {
+
     const [query, setQuery] = useState('')
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [showAddModal, setShowAddModal] = useState(false)
-    const [editingCategory, setEditingCategory] = useState(null)
-    const [deletingCategory, setDeletingCategory] = useState(null)
+    const [editingAddOn, setEditingAddOn] = useState(null)
+    const [deletingAddOn, setDeletingAddOn] = useState(null)
+
     const [refreshKey, setRefreshKey] = useState(0)
 
     const [rows, setRows] = useState([])
@@ -27,44 +30,55 @@ export default function PackageCategories() {
     useEffect(() => {
         let ignore = false
 
-        getCategories({
+        getAddOns({
             search: query,
             page,
             limit: pageSize,
         })
             .then((data) => {
                 if (ignore) return
-                setRows(data.categories)
+
+                setRows(data.addOns)
                 setTotal(data.total)
                 setError('')
             })
             .catch((err) => {
-                if (!ignore) setError(err.message)
+                if (!ignore) {
+                    setError(err.message)
+                }
             })
             .finally(() => {
-                if (!ignore) setLoading(false)
+                if (!ignore) {
+                    setLoading(false)
+                }
             })
 
         return () => {
             ignore = true
         }
-    }, [query, page, pageSize,refreshKey])
 
-    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+    }, [query, page, pageSize, refreshKey])
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(total / pageSize)
+    )
+
     const start = (page - 1) * pageSize
 
 
     const handleSearch = (e) => {
         if (e.target.value === query) return
+
         setLoading(true)
         setError('')
         setQuery(e.target.value)
         setPage(1)
     }
 
-
     const handlePageSize = (e) => {
         const size = Number(e.target.value)
+
         if (size === pageSize) return
 
         setLoading(true)
@@ -85,31 +99,51 @@ export default function PackageCategories() {
         setPage(newPage)
     }
 
-    const handleAddCategory = async (data) => {
-        await createCategory(data)
+    const formatPrice = (addOn) => {
+        if (addOn.pricingModel === 'on_request') {
+            return 'On request'
+        }
 
-        setShowAddModal(false)
-        setLoading(true)
-        setError('')
-        setQuery('')
-        setPage(1)
-        setRefreshKey((prev) => prev + 1)
+        if (
+            addOn.basePrice === null ||
+            addOn.basePrice === undefined
+        ) {
+            return '—'
+        }
+
+        return Number(addOn.basePrice).toLocaleString(
+            'en-LK',
+            {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            }
+        )
     }
 
-    const handleEditCategory = async (data) => {
-        await updateCategory(editingCategory.id, data)
+const handleAddAddOn = async (data) => {
+    await createAddOn(data)
 
-        setEditingCategory(null)
-        setLoading(true)
-        setError('')
-        setRefreshKey((prev) => prev + 1)
+    setShowAddModal(false)
+    setLoading(true)
+    setError('')
+    setQuery('')
+    setPage(1)
+    setRefreshKey((prev) => prev + 1)
 }
 
+const handleEditAddOn = async (data) => {
+    await updateAddOn(editingAddOn.id, data)
 
-const handleDeleteCategory = async () => {
-    await deleteCategory(deletingCategory.id)
+    setEditingAddOn(null)
+    setLoading(true)
+    setError('')
+    setRefreshKey((prev) => prev + 1)
+}
 
-    setDeletingCategory(null)
+const handleDeleteAddOn = async () => {
+    await deleteAddOn(deletingAddOn.id)
+
+    setDeletingAddOn(null)
     setLoading(true)
     setError('')
 
@@ -119,9 +153,9 @@ const handleDeleteCategory = async () => {
     return (
         <section className="p-5 text-[#3B3A63]">
 
-            <div className="mb-5 flex items-center gap-4">
+            <div className="mb-8 flex items-center justify-between gap-4">
 
-                <label className="flex h-9 flex-1 items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
+                <label className="flex h-9 w-full items-center gap-2 rounded-md border border-[#3B3A63]/60 bg-[#faf7f0] px-3">
 
                     <MdSearch className="text-lg text-[#3B3A63]/60" />
 
@@ -129,91 +163,125 @@ const handleDeleteCategory = async () => {
                         type="text"
                         value={query}
                         onChange={handleSearch}
-                        placeholder="Search by name or description..."
+                        placeholder="Search by name or category..."
+                        aria-label="Search add-ons"
                         className="w-full bg-transparent text-xs outline-none placeholder:text-[#3B3A63]/50"
                     />
 
                 </label>
 
                 <button
+                    type="button"
                     onClick={() => setShowAddModal(true)}
-                    className="flex h-9 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
+                    className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#3B3A63] px-5 text-xs font-semibold text-white hover:bg-[#2f2d52]"
                 >
-                <MdAdd className="text-base" />
-                Add New
+                    <MdAdd className="text-base" />
+                    Add New
                 </button>
 
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-[#3B3A63]/60 bg-[#faf7f0]">
 
-                <div className="min-w-[720px]">
+                <div className="min-w-[800px]">
 
                     <div className={`grid ${COLS} items-center bg-[#D9D7DA] px-4 py-4 text-[10px] font-semibold uppercase`}>
 
                         <span>#</span>
                         <span>Name</span>
                         <span>Description</span>
-                        <span className="text-center">Order</span>
-                        <span className="text-center">Active</span>
-                        <span className="text-center">Created On</span>
-                        <span className="text-center">Action</span>
+
+                        <span className="text-center">
+                            Price
+                        </span>
+
+                        <span className="text-center">
+                            Order
+                        </span>
+
+                        <span className="text-center">
+                            Active
+                        </span>
+
+                        <span className="text-center">
+                            Action
+                        </span>
 
                     </div>
 
-
                     {loading && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            Loading categories…
+                            Loading add-ons…
                         </p>
                     )}
 
                     {!loading && error && (
-                        <p className="py-10 text-center text-sm text-[#b00020]">
+                        <p className="py-10 text-center text-sm text-red-600">
                             {error}
                         </p>
                     )}
 
                     {!loading && !error && rows.length === 0 && (
                         <p className="py-10 text-center text-sm text-[#3B3A63]/70">
-                            No categories found.
+                            No add-ons found.
                         </p>
                     )}
 
-
-                    {!loading && !error && rows.map((category, index) => (
+                    {!loading && !error && rows.map((addOn, index) => (
 
                         <div
-                            key={category.id}
-                            className={`grid ${COLS} items-center border-b border-[#3B3A63]/20 px-4 py-5 text-xs transition hover:bg-[#D9D9D9]/30`}
+                            key={addOn.id}
+                            className={`grid ${COLS} items-center px-4 py-5 text-xs transition ${
+                                index % 2 === 0
+                                    ? 'bg-[#faf7f0]'
+                                    : 'bg-white'
+                            } hover:bg-[#D9D9D9]/30`}
                         >
 
+                            
 
                             <span className="text-[#3B3A63]/60">
                                 {start + index + 1}
                             </span>
 
-                            <span className="pr-3">
-                                {category.name}
+                            
+
+                            <span className="break-words pr-3">
+                                {addOn.name}
                             </span>
 
-                            <span className="pr-3 text-[11px] text-[#3B3A63]/70">
-                                {category.description}
+                            
+
+                            <span
+                                title={addOn.description}
+                                className="truncate pr-4 text-[#3B3A63]/70"
+                            >
+                                {addOn.description || '—'}
                             </span>
 
-                            <span className="text-center">
-                                {category.displayOrder}
+                            
+
+                            <span className="text-center tabular-nums">
+                                {formatPrice(addOn)}
                             </span>
+
+                            
+
+                            <span className="whitespace-nowrap text-center">
+                                {addOn.displayOrder}
+                            </span>
+
+                            
 
                             <div className="flex justify-center">
 
                                 <span className={`rounded border px-2 py-1 text-[10px] ${
-                                    category.isActive
+                                    addOn.isActive
                                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                         : 'border-red-200 bg-red-50 text-red-600'
                                 }`}>
 
-                                    {category.isActive
+                                    {addOn.isActive
                                         ? 'Active'
                                         : 'Inactive'}
 
@@ -221,32 +289,28 @@ const handleDeleteCategory = async () => {
 
                             </div>
 
-
-                            <span className="text-center text-[11px] text-[#3B3A63]/70">
-                                {category.createdAt}
-                            </span>
-
+                            
 
                             <div className="flex items-center justify-center gap-3">
 
                                 <button
                                     type="button"
-                                    onClick={() => setEditingCategory(category)}
-                                    title="Edit category"
-                                    aria-label={`Edit ${category.name}`}
+                                    onClick={() => setEditingAddOn(addOn)}
+                                    title="Edit add-on"
+                                    aria-label={`Edit ${addOn.name}`}
                                     className="cursor-pointer text-base text-[#6B4BB6] hover:text-[#3B3A63]"
                                 >
-                                <MdEdit />
+                                    <MdEdit />
                                 </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => setDeletingCategory(category)}
-                                    title="Deactivate category"
-                                    aria-label={`Deactivate ${category.name}`}
+                                    onClick={() => setDeletingAddOn(addOn)}
+                                    title="Deactivate add-on"
+                                    aria-label={`Deactivate ${addOn.name}`}
                                     className="cursor-pointer text-base text-[#E53958] hover:text-red-700"
                                 >
-                                <MdDeleteOutline />
+                                    <MdDeleteOutline />
                                 </button>
 
                             </div>
@@ -255,12 +319,19 @@ const handleDeleteCategory = async () => {
 
                     ))}
 
-                    <div className="flex items-center justify-between px-4 py-3">
+                    
+
+                    <div className="flex items-center justify-between bg-[#D9D7DA] px-4 py-3">
 
                         <div className="flex items-center gap-1.5">
 
+                            
+
                             <button
-                                onClick={() => handlePageChange(page - 1)}
+                                type="button"
+                                onClick={() =>
+                                    handlePageChange(page - 1)
+                                }
                                 disabled={page === 1 || loading}
                                 aria-label="Previous page"
                                 className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 disabled:cursor-not-allowed disabled:opacity-40"
@@ -268,6 +339,7 @@ const handleDeleteCategory = async () => {
                                 <MdChevronLeft />
                             </button>
 
+                            
 
                             {Array.from(
                                 { length: totalPages },
@@ -276,7 +348,10 @@ const handleDeleteCategory = async () => {
 
                                 <button
                                     key={n}
-                                    onClick={() => handlePageChange(n)}
+                                    type="button"
+                                    onClick={() =>
+                                        handlePageChange(n)
+                                    }
                                     disabled={loading}
                                     className={`grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 text-xs ${
                                         page === n
@@ -289,9 +364,17 @@ const handleDeleteCategory = async () => {
 
                             ))}
 
+                            
+
                             <button
-                                onClick={() => handlePageChange(page + 1)}
-                                disabled={page >= totalPages || loading}
+                                type="button"
+                                onClick={() =>
+                                    handlePageChange(page + 1)
+                                }
+                                disabled={
+                                    page >= totalPages ||
+                                    loading
+                                }
                                 aria-label="Next page"
                                 className="grid h-7 w-7 cursor-pointer place-items-center rounded border border-[#3B3A63]/40 disabled:cursor-not-allowed disabled:opacity-40"
                             >
@@ -299,6 +382,8 @@ const handleDeleteCategory = async () => {
                             </button>
 
                         </div>
+
+                        
 
                         <div className="flex items-center gap-2">
 
@@ -325,29 +410,35 @@ const handleDeleteCategory = async () => {
 
             </div>
 
-            {showAddModal && (
-                <AddCategoryModal
-                    onClose={() => setShowAddModal(false)}
-                    onSave={handleAddCategory}
-                />
-            )}
+            
 
-            {editingCategory && (
-                <AddCategoryModal
-                    category={editingCategory}
-                    onClose={() => setEditingCategory(null)}
-                    onSave={handleEditCategory}
-                />
-            )}
+{showAddModal && (
+    <AddOnModal
+        onClose={() => setShowAddModal(false)}
+        onSave={handleAddAddOn}
+    />
+)}
 
-            {deletingCategory && (
-                <DeleteConfirmModal
-                    title="Deactivate Package Type"
-                    itemName={deletingCategory.name}
-                    onClose={() => setDeletingCategory(null)}
-                    onConfirm={handleDeleteCategory}
-                />
-            )}
+
+
+{editingAddOn && (
+    <AddOnModal
+        addOnData={editingAddOn}
+        onClose={() => setEditingAddOn(null)}
+        onSave={handleEditAddOn}
+    />
+)}
+
+
+
+{deletingAddOn && (
+    <DeleteConfirmModal
+        title="Deactivate Add-on"
+        itemName={deletingAddOn.name}
+        onClose={() => setDeletingAddOn(null)}
+        onConfirm={handleDeleteAddOn}
+    />
+)}
 
         </section>
     )
