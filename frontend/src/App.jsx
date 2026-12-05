@@ -5,6 +5,9 @@ import Login from "./pages/login/Login";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import ManagerDashboard from "./pages/manager/ManagerDashboard";
+import ManagerTaskBoard from "./pages/manager/ManagerTaskBoard";
+
+import DashboardLayout from "./components/layout/DashboardLayout";
 
 import ProjectLayout from "./pages/project/ProjectLayout";
 import ProjectList from "./pages/project/ProjectList";
@@ -25,7 +28,15 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/owner" element={<OwnerDashboard />} />
       <Route path="/admin" element={<AdminDashboard />} />
+
       <Route path="/manager" element={<ManagerDashboard />} />
+
+      <Route element={<DashboardLayout role="manager" />}>
+        <Route
+          path="/manager/task-board"
+          element={<ManagerTaskBoard />}
+        />
+      </Route>
 
       <Route path="/projects" element={<ProjectLayout />}>
         <Route index element={<ProjectList />} />

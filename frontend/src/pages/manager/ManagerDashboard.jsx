@@ -39,7 +39,7 @@ const menu = [
     { label: "CLIENTS", Icon: FiUsers, to: "/manager/clients" },
     { label: "PROJECT", Icon: FiFolder, to: "/projects" },
     { label: "STAFF", Icon: FiUsers },
-    { label: "TASK BOARD", Icon: FiClipboard },
+    { label: "TASK BOARD", Icon: FiClipboard, to: "/manager/task-board" },
   ] },
   { title: "WORKFLOW SETUP", items: [
     { label: "TASK TYPE", Icon: FiCheckSquare },
@@ -207,7 +207,7 @@ export default function ManagerDashboard() {
                 </div>
               </SectionPanel>
 
-              <SectionPanel title="Team Activity (Real Time)" onViewAll={() => setShowTeamModal(true)} width="w-full">
+              <SectionPanel title="Team Activity (Real Time)" onViewAll={() => navigate("/manager/task-board")} width="w-full">
                 <div className="mt-[19px]">
                     {filteredTeam.map((member) => (
                       <div key={member.id} className="flex min-h-[141px] items-center gap-[15px] border-b border-[#D9D9D9] px-[1px] py-[10px] last:border-0">
