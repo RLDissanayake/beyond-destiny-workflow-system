@@ -24,19 +24,22 @@ const labelClass =
 export default function AddClientModal({
     onClose,
     onSave,
+    client = null,
 }) {
 
 
     const [form, setForm] = useState({
-        name: '',
-        phone: '',
-        email: '',
-        eventType: '',
-        functionDate: '',
-        session: '',
-        packageId: '',
-        venue: '',
-        additionalDetails: '',
+        groomName: client?.groomName || '',
+        brideName: client?.brideName || '',
+        phone: client?.phone || '',
+        email: client?.email || '',
+        eventType: client?.eventType || '',
+        functionDate: client?.functionDate || '',
+        session: client?.session || '',
+        packageId: client?.packageId || '',
+        venue: client?.venue || '',
+        address: client?.address || '',
+        additionalDetails: client?.additionalDetails || '',
     })
 
 
@@ -45,8 +48,6 @@ export default function AddClientModal({
     const [packages, setPackages] = useState([])
     const [loadingPackages, setLoadingPackages] = useState(true)
     const [packageError, setPackageError] = useState('')
-
-    // Retrieve available packages
 
 useEffect(() => {
     let ignore = false
@@ -60,7 +61,7 @@ useEffect(() => {
 
             setPackages(
                 data.packages.filter(
-                    (pkg) => pkg.isActive
+                    (pkg) => (pkg.isActive && pkg.categoryActive) || String(pkg.id) === String(client?.packageId)
                 )
             )
         })
@@ -85,6 +86,7 @@ const eventTypes = Array.from(
     new Set([
         'Wedding',
         'Minions By BD',
+        client?.eventType,
         ...packages.map((pkg) => pkg.eventType),
     ])
 ).filter(Boolean)
@@ -105,7 +107,7 @@ const eventTypes = Array.from(
 
     const availablePackages = packages.filter(
         (pkg) =>
-            pkg.isActive &&
+            ((pkg.isActive && pkg.categoryActive) || String(pkg.id) === String(client?.packageId)) &&
             pkg.eventType === form.eventType
     )
 
@@ -120,13 +122,34 @@ const eventTypes = Array.from(
 
         if (saving) return
 
-        if (!form.name.trim()) {
-            setError('Client name is required.')
+        const fields = new FormData(e.currentTarget)
+        const data = Object.fromEntries(
+            Object.keys(form).map((key) => [key, String(fields.get(key) ?? '').trim()])
+        )
+
+        setForm(data)
+
+        const requiredFields = [
+            ['groomName', 'Groom / Client Name'],
+            ...(data.eventType === 'Wedding' ? [['brideName', 'Bride Name']] : []),
+            ['phone', 'Contact Number'],
+            ['email', 'Email Address'],
+            ['eventType', 'Event Type'],
+            ['functionDate', 'Function Date'],
+            ['packageId', 'Selected Package'],
+        ]
+
+        const missing = requiredFields.filter(([key]) => !data[key]).map(([, label]) => label)
+
+        if (missing.length) {
+            setError(`Please complete: ${missing.join(', ')}.`)
             return
         }
 
-        if (!form.phone.trim()) {
-            setError('Contact number is required.')
+        const packageId = Number(data.packageId)
+
+        if (!Number.isSafeInteger(packageId) || packageId <= 0 || !packages.some((pkg) => Number(pkg.id) === packageId && pkg.eventType === data.eventType)) {
+            setError('Select a valid package for the selected event type.')
             return
         }
 
@@ -134,29 +157,14 @@ const eventTypes = Array.from(
         setError('')
 
         try {
-            await onSave({
-                ...form,
-                name: form.name.trim(),
-                phone: form.phone.trim(),
-                email: form.email.trim(),
-                venue: form.venue.trim(),
-                additionalDetails:
-                    form.additionalDetails.trim(),
-
-                packageId: form.packageId
-                    ? Number(form.packageId)
-                    : null,
-            })
-
+            await onSave({ ...data, name: [data.groomName, data.brideName].filter(Boolean).join(' & '), packageId })
         } catch (err) {
-            setError(
-                err.message || 'Could not create client.'
-            )
-
+            setError(err.message || 'Could not save client.')
         } finally {
             setSaving(false)
         }
     }
+
 
     return createPortal(
     <div
@@ -187,7 +195,7 @@ const eventTypes = Array.from(
                                 id="client-modal-title"
                                 className="text-xl font-semibold"
                             >
-                                Add Client
+                                {client ? 'Edit Client' : 'Add Client'}
                             </h2>
 
                             <p className="mt-1 text-sm">
@@ -238,7 +246,7 @@ const eventTypes = Array.from(
 
 
                         <div className="space-y-5 px-6 py-5">
-
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div>
 
                                 <label
@@ -246,22 +254,34 @@ const eventTypes = Array.from(
                                     className={labelClass}
                                 >
                                     <MdPersonOutline className="text-lg" />
-                                    Couple Name
+                                    {form.eventType === 'Wedding' ? "Groom's Full Name *" : 'Groom / Client Name *'}
                                 </label>
 
                                 <input
                                     id="client-name"
                                     type="text"
-                                    name="name"
-                                    value={form.name}
+                                    name="groomName"
+                                    value={form.groomName}
                                     onChange={handleChange}
-                                    placeholder="ex: Kasun & Nethmi"
+                                    placeholder="Enter full name"
                                     className={`${inputClass} shadow-sm`}
                                     required
                                 />
 
                             </div>
 
+                            <div>
+                                <label htmlFor="client-bride" className={labelClass}>
+                                    <MdPersonOutline className="text-lg" />
+                                    {form.eventType === 'Wedding' ? "Bride's Full Name *" : 'Bride / Second Client Name'}
+                                </label>
+                                <input id="client-bride" type="text" name="brideName" value={form.brideName} onChange={handleChange} placeholder="Enter bride's name" className={`${inputClass} shadow-sm`} required={form.eventType === 'Wedding'} />
+                            </div>
+                            </div>
+                            <div>
+                                <label htmlFor="client-address" className={labelClass}>Address</label>
+                                <input id="client-address" name="address" value={form.address} onChange={handleChange} className={inputClass} />
+                            </div>
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
                                 <div>
