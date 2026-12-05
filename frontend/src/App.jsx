@@ -4,6 +4,7 @@ import DashboardLayout from './components/layout/DashboardLayout'
 import ComingSoon from './components/ComingSoon'
 
 import OwnerDashboard from './pages/owner/OwnerDashboard'
+
 import ManagerDashboard from './pages/manager/ManagerDashboard'
 import Clients from './pages/manager/Clients'
 import ManagerTaskBoard from './pages/manager/ManagerTaskBoard'
@@ -12,6 +13,7 @@ import PackageCategories from './pages/manager/PackageCategories'
 import Packages from './pages/manager/Packages'
 import AddOns from './pages/manager/AddOns'
 import Status from './pages/manager/Status'
+import TaskType from './pages/manager/TaskType'
 
 import StaffDashboard from './pages/staff/StaffDashboard'
 import StaffTaskBoard from './pages/staff/StaffTaskBoard'
@@ -40,8 +42,9 @@ export default function App() {
         <Route path="categories" element={<PackageCategories />} />
         <Route path="packages" element={<Packages />} />
         <Route path="status" element={<Status />} />
-        <Route path="*" element={<ComingSoon />} />
         <Route path="add-ons" element={<AddOns />} />
+        <Route path="task-type" element={<TaskType />} />
+        <Route path="*" element={<ComingSoon />} />
       </Route>
 
       <Route path="/staff" element={<DashboardLayout role="staff" />}>
