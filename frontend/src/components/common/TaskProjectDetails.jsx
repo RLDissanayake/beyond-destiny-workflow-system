@@ -30,7 +30,6 @@ export default function TaskProjectDetails({
 
         <div className="mb-7 grid grid-cols-1 items-center gap-5 rounded-lg border border-gray-300 bg-white p-4 shadow-md sm:grid-cols-[120px_1fr_150px]">
 
-            {/* Couple photograph */}
 
             <div className="flex h-[100px] w-[120px] items-center justify-center overflow-hidden rounded-md bg-[#F5F3EF]">
 
@@ -51,8 +50,6 @@ export default function TaskProjectDetails({
                 )}
 
             </div>
-
-            {/* Project information */}
 
             <div className="space-y-3 text-xs">
 
@@ -89,8 +86,6 @@ export default function TaskProjectDetails({
                 </div>
 
             </div>
-
-            {/* Previous task status */}
 
             <div className="flex min-h-[100px] flex-col items-center justify-center border-gray-300 sm:border-l sm:pl-4">
 

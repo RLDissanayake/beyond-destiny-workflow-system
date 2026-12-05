@@ -66,8 +66,6 @@ export default function BlockedTaskDetails({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
-                {/* Package Details */}
-
                 <div className="rounded-xl border border-[#9290B3] bg-white p-4 shadow-md">
 
                     <div className="mb-4 flex items-center gap-2 text-[#3B3A63]">
@@ -151,8 +149,6 @@ export default function BlockedTaskDetails({
 
                 </div>
 
-                {/* Task related actions */}
-
                 <div className="space-y-3 rounded-xl border border-[#9290B3] bg-white p-4 shadow-md">
 
                     {actions.map((action) => {
@@ -203,8 +199,6 @@ export default function BlockedTaskDetails({
 
             </div>
 
-            {/* Task Dependency */}
-
             <div className="rounded-lg border border-gray-300 bg-white p-4 shadow-md">
 
                 <h3 className="mb-4 text-base font-bold text-gray-500">
@@ -212,8 +206,6 @@ export default function BlockedTaskDetails({
                 </h3>
 
                 <div className="grid grid-cols-1 divide-y divide-gray-300 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-
-                    {/* Previous Task */}
 
                     <div className="flex items-center gap-3 p-3">
 
@@ -237,8 +229,6 @@ export default function BlockedTaskDetails({
 
                     </div>
 
-                    {/* Assigned staff member */}
-
                     <div className="flex items-center gap-3 p-3">
 
                         <MdPersonOutline className="shrink-0 text-2xl text-gray-500" />
@@ -259,9 +249,7 @@ export default function BlockedTaskDetails({
                         </div>
 
                     </div>
-
-                    {/* Previous task status */}
-
+                    
                     <div className="flex flex-col items-center justify-center gap-2 p-3">
 
                         <p className="text-center text-xs text-gray-500">

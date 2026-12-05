@@ -44,8 +44,6 @@ export default function DeleteConfirmModal({
                 className="w-full max-w-[450px] rounded-2xl bg-[#faf7f0] text-[#3B3A63] shadow-xl"
             >
 
-                {/* Modal Header */}
-
                 <div className="flex items-center justify-between border-b border-[#3B3A63]/40 px-6 py-4">
 
                     <div className="flex items-center gap-3">
@@ -73,8 +71,6 @@ export default function DeleteConfirmModal({
 
                 </div>
 
-                {/* Confirmation Message */}
-
                 <div className="space-y-4 px-6 py-6">
 
                     <p className="text-sm">
@@ -87,7 +83,6 @@ export default function DeleteConfirmModal({
                         This action cannot be undone.
                     </p>
 
-                    {/* Error Message */}
 
                     {error && (
                         <p
@@ -97,8 +92,6 @@ export default function DeleteConfirmModal({
                             {error}
                         </p>
                     )}
-
-                    {/* Footer Buttons */}
 
                     <div className="flex justify-end gap-2 pt-4">
 

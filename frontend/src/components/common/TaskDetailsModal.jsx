@@ -76,8 +76,6 @@ export default function TaskDetailsModal({
                 className="relative max-h-[90vh] w-full max-w-[750px] overflow-y-auto rounded-lg bg-white p-7 text-black shadow-xl"
             >
 
-                {/* Close button */}
-
                 <button
                     type="button"
                     onClick={onClose}
@@ -87,15 +85,11 @@ export default function TaskDetailsModal({
                     <MdClose />
                 </button>
 
-                {/* Loading */}
-
                 {loading && (
                     <p className="py-10 text-center text-sm text-gray-500">
                         Loading task details...
                     </p>
                 )}
-
-                {/* Error */}
 
                 {!loading && error && (
                     <p className="py-10 text-center text-sm text-red-600">
@@ -103,13 +97,9 @@ export default function TaskDetailsModal({
                     </p>
                 )}
 
-                {/* Task details */}
-
                 {!loading && !error && task && (
 
                     <>
-
-                        {/* Task heading */}
 
                         <div className="mb-4 pr-8">
 
@@ -140,21 +130,15 @@ export default function TaskDetailsModal({
                             />
 
                         )}
-{/* ONGOING TASK CONTENT */}
 
-{isOngoing && (
+                        {isOngoing && (
 
-    <OngoingTaskDetails
-        workflow={details.workflow}
-        progress={details.progress}
-    />
+                            <OngoingTaskDetails
+                            workflow={details.workflow}
+                            progress={details.progress}
+                            />
+                        )}
 
-)}
-
-                       {/* Footer buttons */}
-
-
-{/* Footer buttons */}
 
 {isOngoing ? (
 

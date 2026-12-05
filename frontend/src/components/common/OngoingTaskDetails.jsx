@@ -42,7 +42,6 @@ export default function OngoingTaskDetails({
 
         <div className="mt-7">
 
-            {/* Task progress heading */}
 
             <div className="mb-6 flex items-center justify-between">
 
@@ -55,8 +54,6 @@ export default function OngoingTaskDetails({
                 </span>
 
             </div>
-
-            {/* Progress bar */}
 
             <div
                 role="progressbar"
@@ -75,8 +72,6 @@ export default function OngoingTaskDetails({
                 />
 
             </div>
-
-            {/* Workflow stages */}
 
             <div className="mt-8 overflow-x-auto pb-4">
 
@@ -99,7 +94,6 @@ export default function OngoingTaskDetails({
                                 className="relative flex flex-1 flex-col items-center"
                             >
 
-                                {/* Connecting line */}
 
                                 {index < workflow.length - 1 && (
 
@@ -113,8 +107,6 @@ export default function OngoingTaskDetails({
 
                                 )}
 
-                                {/* Workflow circle */}
-
                                 <div className="relative z-10 flex h-[60px] w-[60px] items-center justify-center rounded-full border-[3px] border-[#3B3A63] bg-white p-[5px]">
 
                                     <div
@@ -126,8 +118,6 @@ export default function OngoingTaskDetails({
 
                                 </div>
 
-                                {/* Stage name */}
-
                                 <p className="mt-4 px-1 text-center text-[11px] font-semibold text-[#9290A5]">
 
                                     {index + 1}.{' '}
@@ -137,8 +127,6 @@ export default function OngoingTaskDetails({
                                         stage.taskType}
 
                                 </p>
-
-                                {/* Stage status */}
 
                                 <span
                                     className={`mt-5 rounded-md px-2 py-1 text-center text-[9px] ${
