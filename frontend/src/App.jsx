@@ -31,11 +31,11 @@ import ProjectDetails from "./pages/manager/project/ProjectDetails";
 import DoneProject from "./pages/manager/project/DoneProject";
 
 // Staff
-import StaffLayout from "./pages/manager/staff/StaffLayout";
-import StaffDashboard from "./pages/staff/StaffDashboard";
-import StaffProfile from "./pages/manager/staff/StaffProfile";
-import StaffTasks from "./pages/manager/staff/StaffTasks";
-import StaffTaskBoard from "./pages/staff/StaffTaskBoard";
+import StaffDashboard from './pages/staff/StaffDashboard'
+import StaffTaskBoard from './pages/staff/StaffTaskBoard'
+import StaffLayout from './pages/staff/StaffLayout'
+import StaffProfile from './pages/staff/StaffProfile'
+import StaffTasks from './pages/staff/StaffTasks'
 
 // Administrator
 import AdminDashboard from "./pages/admin/AdminDashboard";

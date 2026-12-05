@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { MdCalendarMonth, MdLock, MdPlayCircleOutline, MdAutorenew } from 'react-icons/md'
+import {
+    MdCalendarMonth,
+    MdLock,
+    MdPlayCircleOutline,
+    MdAutorenew
+} from 'react-icons/md'
+
 import {
     getMyTasks,
-    updateTaskStatus,
-    getMockStaffId, // MOCK: remove later
-    setMockStaffId, // MOCK: remove later
+    updateTaskStatus
 } from '../../services/taskService'
-import { MOCK_STAFF } from '../../data/tasks' // MOCK: remove later
-
 const PRIORITY_STYLES = {
+    Urgent: 'bg-[#D34646]/30 text-[#b3261e]',
     High: 'bg-[#D34646]/20 text-[#D34646]',
     Medium: 'bg-[#555197]/20 text-[#555197]',
     Low: 'bg-[#75C9C9]/20 text-[#00C3D0]',
@@ -26,16 +29,27 @@ const MOVES = {
     'in-progress': { to: 'completed', column: 'completed' },
 }
 
-function formatDate(iso) {
-    return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+function formatDate(value) {
+    if (!value) return 'Not available'
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) {
+        return 'Not available'
+    }
+
+    return date.toLocaleDateString('en-GB', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
+        timeZone: 'Asia/Colombo'
     })
 }
 
 function isOverdue(task) {
-    return task.status !== 'completed' && new Date(`${task.dueDate}T23:59:59`) < new Date()
+    return task.status !== 'completed' &&
+        Boolean(task.deadline) &&
+        new Date(task.deadline) < new Date()
 }
 
 function sortTasks(key, list) {
@@ -66,7 +80,12 @@ function Thumb({ photo, name }) {
 function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEnd }) {
     const overdue = isOverdue(task)
     const done = task.status === 'completed'
-    const draggable = Boolean(MOVES[task.status]) && !busy
+    const blocked = task.isBlocked || task.status === 'blocked'
+
+const draggable =
+    Boolean(MOVES[task.status]) &&
+    !blocked &&
+    !busy
 
     return (
         <article
@@ -79,7 +98,7 @@ function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEn
         onDragEnd={onDragEnd}
         className={`rounded-md bg-[#fcfaf5] p-4 shadow-[0_4px_8px_rgba(0,0,0,0.18)] transition ${
         draggable ? 'cursor-grab active:cursor-grabbing' : ''
-        } ${task.status === 'blocked' ? 'cursor-not-allowed' : ''} ${
+        } ${blocked ? 'cursor-not-allowed' : ''} ${
         dragging || busy ? 'opacity-40' : ''
     }`}
     >
@@ -99,7 +118,13 @@ function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEn
         <div className="mt-3 flex items-center gap-3">
         <Thumb photo={task.clientPhoto} name={task.projectName} />
         <div>
-            <p className="text-xs font-bold text-[#3d3b66]">{task.projectName}</p>
+            <p className="text-xs font-bold text-[#3d3b66]">
+    {task.projectName}
+</p>
+
+<p className="text-[10px] font-semibold text-[#6b6e86]">
+    {task.projectCode}
+</p>
             <p className="text-[10px] font-semibold text-[#8a8a99]">
             Task {position} of {total}
             </p>
@@ -112,7 +137,9 @@ function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEn
         }`}
         >
         <MdCalendarMonth className={`text-base ${overdue ? '' : 'text-[#7a7d96]'}`} />
-        {formatDate(done ? task.completedAt || task.dueDate : task.dueDate)}
+        {done && !task.completedAt
+    ? 'Completion date unavailable'
+    : formatDate(done ? task.completedAt : task.dueDate)}
         {overdue && ' · Overdue'}
         </p>
 
@@ -122,16 +149,16 @@ function TaskCard({ task, position, total, busy, dragging, onDragStart, onDragEn
         </div>
         )}
         
-        {task.status === 'blocked' && (
+        {blocked && (
         <div className="mt-3 flex items-center gap-3 rounded-md bg-[#dcd9d4] px-3 py-2">
             <MdLock className="shrink-0 text-lg text-[#6b7090]" />
             <span className="text-xs font-bold text-black">Blocked</span>
             <span className="h-5 w-px bg-[#7b7d8c]/50" />
-            <span className="text-[10px] font-semibold text-[#7b7d8c]">{task.blockedReason}</span>
+            <span className="text-[10px] font-semibold text-[#7b7d8c]">{task.blockedReason || 'Waiting for prerequisite'}</span>
         </div>
         )}
         
-        {task.status === 'not-started' && (
+        {task.status === 'not-started' && !blocked && (
         <div className="mt-3 flex h-8 w-fit items-center gap-2 rounded-md bg-[#ddd3e8] px-3 text-xs font-bold text-[#5b3a9d]">
             <MdPlayCircleOutline className="text-lg" />
             Ready to start
@@ -155,79 +182,111 @@ export default function TaskBoard() {
     const [busyId, setBusyId] = useState(null)
     const [dragging, setDragging] = useState(null) 
     const [overCol, setOverCol] = useState(null) 
-    const [mockId, setMockId] = useState(getMockStaffId()) // MOCK: remove later
+    
     
     useEffect(() => {
+    if (busyId !== null) return
+
     let ignore = false
-    getMyTasks()
-        .then((data) => {
-            if (ignore) return
-            setTasks(data)
-            setError('')
-        })
-        .catch((err) => {
-            if (!ignore) setError(err.message)
-        })
-        .finally(() => {
-            if (!ignore) setLoading(false)
-        })
-        return () => {
-            ignore = true
+    let busy = false
+
+    async function load() {
+        if (busy) return
+
+        busy = true
+
+        try {
+            const data = await getMyTasks()
+
+            if (!ignore) {
+                setTasks(data)
+                setError('')
+            }
+        } catch (err) {
+            if (!ignore) {
+                setError(err.message)
+            }
+        } finally {
+            busy = false
+
+            if (!ignore) {
+                setLoading(false)
+            }
+        }
     }
-  }, [mockId]) // MOCK: change to [] when the mock switcher is removed
+
+    load()
+
+    const timer = setInterval(load, 10000)
+
+    window.addEventListener('focus', load)
+
+    return () => {
+        ignore = true
+        clearInterval(timer)
+        window.removeEventListener('focus', load)
+    }
+}, [busyId])
 
     const changeStatus = async (task, status) => {
-        setBusyId(task.id)
-        try {
-            const updated = await updateTaskStatus(task.id, status)
-            setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
-            setError('')
+    if (busyId !== null) return
+
+    if (task.isBlocked || task.status === 'blocked') {
+        setError(
+            task.blockedReason ||
+            'Complete the previous workflow stage first.'
+        )
+        return
+    }
+
+    if (MOVES[task.status]?.to !== status) return
+
+    setBusyId(task.id)
+
+    try {
+        const updated = await updateTaskStatus(task.id, status)
+
+        setTasks(prev =>
+            prev.map(t =>
+                t.id === updated.id ? updated : t
+            )
+        )
+
+        setError('')
     } catch (err) {
         setError(err.message)
     } finally {
         setBusyId(null)
     }
+}
+
+    const canDrop = (col) => {
+    if (!dragging || busyId !== null) return false
+
+    const task = tasks.find(t => t.id === dragging.id)
+
+    return Boolean(
+        task &&
+        !task.isBlocked &&
+        task.status !== 'blocked' &&
+        MOVES[task.status]?.column === col.key
+    )
+}
+
+   const handleDrop = (e, col) => {
+    e.preventDefault()
+
+    if (canDrop(col)) {
+        const task = tasks.find(t => t.id === dragging.id)
+
+        changeStatus(task, MOVES[task.status].to)
     }
 
-    const canDrop = (col) => Boolean(dragging && MOVES[dragging.status]?.column === col.key)
-
-    const endDrag = () => {
-        setDragging(null)
-        setOverCol(null)
-    }
-
-    const handleDrop = (e, col) => {
-        e.preventDefault()
-            if (dragging && canDrop(col)) {
-            changeStatus(dragging, MOVES[dragging.status].to)
-    }
     endDrag()
-    }
+}
 
     return (
     <div>
-      {/* MOCK START: delete this block when the backend is ready */}
-        <div className="mb-4 flex items-center gap-2 text-xs text-[#3d3b66]">
-        <span>Viewing as (mock):</span>
-        <select
-        value={mockId}
-        onChange={(e) => {
-            setMockStaffId(e.target.value)
-            setLoading(true)
-            setMockId(e.target.value)
-        }}
-            className="h-7 rounded border border-[#3d3b66]/50 bg-white px-2 text-xs"
-        >
-            {MOCK_STAFF.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-                {emp.name} ({emp.staffType})
-            </option>
-        ))}
-        </select>
-        </div>
-      {/* MOCK END */}
-
-
         {error && <p className="mb-3 text-sm text-[#b00020]">{error}</p>}
 
         {loading ? (

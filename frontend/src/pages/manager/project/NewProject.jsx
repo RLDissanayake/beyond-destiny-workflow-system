@@ -12,26 +12,44 @@ export default function NewProject() {
   const navigate = useNavigate();
 
   const {
-    clients,
-    clientsLoading,
-    clientsError
-  } = useProjectStore();
+  clients,
+  clientsLoading,
+  clientsError,
+  projects,
+  projectsLoading,
+  projectsError
+} = useProjectStore();
+
+const loading = clientsLoading || projectsLoading;
+const loadError = clientsError || projectsError;
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState('');
 
-  const filtered = useMemo(
-    () =>
-      clients.filter((client) =>
-        Object.values(client).some((value) =>
-          String(value)
-            .toLowerCase()
-            .includes(search.toLowerCase().trim())
-        )
-      ),
-    [clients, search]
+ const availableClients = useMemo(() => {
+  if (loading || loadError) return [];
+
+  const assignedClientIds = new Set(
+    projects.map(project => String(project.clientId))
   );
+
+  return clients.filter(
+    client => !assignedClientIds.has(String(client.id))
+  );
+}, [clients, projects, loading, loadError]);
+
+const filtered = useMemo(
+  () =>
+    availableClients.filter((client) =>
+      Object.values(client).some((value) =>
+        String(value)
+          .toLowerCase()
+          .includes(search.toLowerCase().trim())
+      )
+    ),
+  [availableClients, search]
+);
 
   const pages = Math.max(
     1,
@@ -40,9 +58,9 @@ export default function NewProject() {
 
   const currentPage = Math.min(page, pages);
 
-  const selectedClient = clients.find(
-    client => client.id === selected
-  );
+ const selectedClient = availableClients.find(
+  client => client.id === selected
+);
 
   return (
     <>
@@ -208,27 +226,25 @@ export default function NewProject() {
 
             </div>
 
-            {clientsLoading && (
-              <p className="py-10 text-center">
-                Loading clients...
-              </p>
-            )}
+            {loading && (
+  <p className="py-10 text-center">
+    Loading available clients...
+  </p>
+)}
 
-            {clientsError && (
-              <p className="py-10 text-center text-red-600">
-                {clientsError}
-              </p>
-            )}
+{loadError && (
+  <p className="py-10 text-center text-red-600">
+    {loadError}
+  </p>
+)}
 
-            {!clientsLoading &&
-              !clientsError &&
-              !filtered.length && (
-
-                <p className="py-10 text-center">
-                  No clients found.
-                </p>
-
-              )}
+{!loading && !loadError && !filtered.length && (
+  <p className="py-10 text-center">
+    {availableClients.length === 0
+      ? 'No clients available for project creation.'
+      : 'No matching clients found.'}
+  </p>
+)}
 
           </div>
 
@@ -313,11 +329,11 @@ export default function NewProject() {
 
         <button
           className={primaryButton}
-          disabled={
-            !selectedClient ||
-            clientsLoading ||
-            Boolean(clientsError)
-          }
+         disabled={
+  !selectedClient ||
+  loading ||
+  Boolean(loadError)
+}
           onClick={() =>
             navigate(
               `/manager/projects/new/details?client=${selected}`

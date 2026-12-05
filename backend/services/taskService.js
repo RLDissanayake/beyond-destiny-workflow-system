@@ -1,4 +1,6 @@
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/$/, '')
+import { api } from './managerApi.js'
+
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
 async function request(path, options = {}) {
   const token = localStorage.getItem('token')
@@ -52,42 +54,59 @@ export function mapTask(row) {
   }
 }
 
-export async function getAllTasks({ assigneeId = '' } = {}) {
-  const rows = await request('/tasks')
-  if (!Array.isArray(rows)) throw new Error('Unexpected task response.')
-  return rows.filter(row => !assigneeId || (row.assigned_staff || []).some(member => String(member.staff_id) === String(assigneeId))).map(mapTask)
-}
+function mapTask(task) {
+  const assignedStaff = task.assigned_staff || []
 
-export async function getStaffList() {
-  const rows = await request('/staff')
-  if (!Array.isArray(rows)) throw new Error('Unexpected staff response.')
-  return rows.map(row => ({ ...row, id: String(row.staff_id), name: row.user_name, staffType: row.job_role }))
-}
-
-export async function getMyTasks() {
-  const rows = await request('/tasks/my')
-  if (!Array.isArray(rows)) throw new Error('Unexpected task response.')
-  return rows.map(mapTask)
-}
-
-export async function updateTaskStatus(taskId, status) {
-  const updated = await request(`/tasks/${encodeURIComponent(taskId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  })
-  const result = mapTask(updated)
-  try {
-    const tasks = await getMyTasks()
-    return tasks.find(task => task.id === String(taskId)) || result
-  } catch {
-    return result
+  return {
+    id: String(task.task_id),
+    projectId: String(task.project_id),
+    projectCode: task.project_code || '',
+    projectName: task.project_name || '',
+    clientId: String(task.client_id),
+    taskType: task.task_type || task.title,
+    title: task.title,
+    description: task.description || '',
+    priority: task.priority || 'Medium',
+    status: String(task.status || 'Not Started')
+      .toLowerCase()
+      .replace(/\s+/g, '-'),
+    deadline: task.deadline || '',
+    dueDate: task.deadline || '',
+    completedAt: task.completed_at || '',
+    createdAt: task.created_at || '',
+    assigneeId: String(assignedStaff[0]?.staff_id || ''),
+    assigneeName: assignedStaff
+      .map(staff => staff.staff_name)
+      .filter(Boolean)
+      .join(', '),
+    assignedStaff,
+    clientPhoto: null
   }
 }
 
-export function getMockStaffId() {
-  try { return String(JSON.parse(localStorage.getItem('user') || '{}')?.user_id || '') } catch { return '' }
+export async function getAllTasks({ assigneeId = '' } = {}) {
+  const data = await api('/tasks')
+
+  const tasks = data.map(mapTask)
+
+  return tasks.filter(task =>
+    !assigneeId ||
+    task.assignedStaff.some(
+      staff => String(staff.staff_id) === String(assigneeId)
+    )
+  )
 }
 
-export function setMockStaffId() {
-  return getMockStaffId()
+export async function getStaffList() {
+  const data = await api('/staff')
+
+  return data.map(staff => ({
+    id: String(staff.staff_id),
+    userId: String(staff.user_id),
+    name: staff.user_name,
+    staffType: staff.job_role,
+    email: staff.user_email,
+    phone: staff.phone,
+    isActive: staff.is_active
+  }))
 }

@@ -111,39 +111,6 @@ function formatEventDate(iso) {
   )} ${month} ${date.getFullYear()}`
 }
 
-function serviceLabel(
-  services = []
-) {
-  const photography =
-    services.includes(
-      'photography'
-    )
-
-  const videography =
-    services.includes(
-      'videography'
-    )
-
-  if (
-    photography &&
-    videography
-  ) {
-    return 'Photography & Videography'
-  }
-
-  if (photography) {
-    return 'Photography only'
-  }
-
-  if (videography) {
-    return 'Videography only'
-  }
-
-  return '-'
-}
-
-
-
 function workflowStageLabel(
   stage
 ) {
@@ -750,35 +717,6 @@ export default function ClientProfile({
     }
   }
 
-
-
-  const {
-    photography,
-    videography,
-  } =
-    profile.package || {}
-
-  const packageNames = [
-    photography?.name,
-    videography?.name,
-  ].filter(Boolean)
-
-  const packageTitle = [
-    ...new Set(
-      packageNames
-    ),
-  ]
-    .join(' / ')
-    .toUpperCase()
-
-  const bothServices =
-    Boolean(
-      photography &&
-        videography
-    )
-
-
-
   return (
     <div className="flex flex-col gap-5">
       {profile.projects.length > 1 && <label className="text-sm">Project <select className="ml-2 rounded border p-2" value={String(profile.projectDbId)} onChange={e=>setProjectChoice(e.target.value)}>{profile.projects.map(p=><option key={p.id} value={p.id}>{p.code} - {p.name}</option>)}</select></label>}
@@ -894,14 +832,10 @@ export default function ClientProfile({
             />
 
             <InfoItem
-              icon={
-                <MdOutlineInventory2 />
-              }
-              label="Package"
-              value={serviceLabel(
-                profile.services
-              )}
-            />
+    icon={<MdOutlineInventory2 />}
+    label="Package"
+    value={profile.packageName || '—'}
+/>
           </div>
 
           <div className="mt-auto flex justify-end pt-3">
@@ -962,83 +896,49 @@ export default function ClientProfile({
           </dl>
         </section>
 
-        <section
-          className={
-            CARD
-          }
-        >
-          <h4 className="mb-3 flex items-center gap-3 text-sm font-bold text-[#3d3b66]">
-            <MdInventory2 className="text-2xl" />
+        <section className={CARD}>
+    <h4 className="mb-4 flex items-center gap-3 text-sm font-bold text-[#3d3b66]">
+        <MdInventory2 className="text-2xl" />
+        Package Details
+    </h4>
 
-            Package Details
+    <dl className="grid grid-cols-[130px_1fr] gap-y-3 text-xs text-[#3d3b66]">
+        <dt>Package Category</dt>
+        <dd className="border-l border-[#3d3b66]/30 pl-5">
+            {profile.packageCategory || '—'}
+        </dd>
 
-            {packageTitle
-              ? ` - ${packageTitle}`
-              : ''}
-          </h4>
+        <dt>Package Name</dt>
+        <dd className="border-l border-[#3d3b66]/30 pl-5 font-semibold">
+            {profile.packageName || '—'}
+        </dd>
 
-          <div
-            className={`
-              grid
-              gap-4
+        <dt>Event Type</dt>
+        <dd className="border-l border-[#3d3b66]/30 pl-5">
+            {profile.eventType || '—'}
+        </dd>
+    </dl>
 
-              ${
-                bothServices
-                  ? 'grid-cols-2 divide-x divide-[#3d3b66]/30'
-                  : 'grid-cols-1'
-              }
-            `}
-          >
-            {!photography && !videography && <div><p className="text-xs font-semibold">{profile.packageSummary.name || 'No package assigned'}</p><ListBlock title="Package included" items={profile.packageSummary.included}/></div>}
-            {photography && (
-              <div
-                className={
-                  bothServices
-                    ? 'pr-4'
-                    : ''
-                }
-              >
-                <ListBlock
-                  title="Photography services include"
-                  items={
-                    photography.services
-                  }
-                />
+    <div className="mt-5 border-t border-[#3d3b66]/20 pt-4">
+        <ListBlock
+            title="Package Description"
+            items={
+                profile.packageSummary?.services?.length
+                    ? profile.packageSummary.services
+                    : ['No description available.']
+            }
+        />
 
-                <ListBlock
-                  title="Package included"
-                  items={
-                    photography.included
-                  }
-                />
-              </div>
-            )}
-
-            {videography && (
-              <div
-                className={
-                  bothServices
-                    ? 'pl-4'
-                    : ''
-                }
-              >
-                <ListBlock
-                  title="Videography services include"
-                  items={
-                    videography.services
-                  }
-                />
-
-                <ListBlock
-                  title="Package included"
-                  items={
-                    videography.included
-                  }
-                />
-              </div>
-            )}
-          </div>
-        </section>
+        <ListBlock
+            title="Package Included"
+            items={
+                profile.packageSummary?.included?.filter(Boolean).length
+                    ? profile.packageSummary.included.filter(Boolean)
+                    : ['No package inclusions specified.']
+            }
+        />
+    </div>
+</section>
       </div>
 
 

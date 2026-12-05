@@ -8,7 +8,14 @@ export async function getClients(options={limit:5}) {return paginate((await api(
 export async function createClient(d) {return map((await api('/clients','POST',payload(d))).client);}
 export async function updateClient(id,d) {return map((await api(`/clients/${id}`,'PUT',payload(d))).client);}
 const templates={album:[['album-design','Album design reviewed'],['album-final','Final album verified']],enlargement:[['enlargement-review','Enlargement reviewed'],['enlargement-final','Final enlargement verified']],doneAndDusted:[['delivery-check','Applicable deliverables checked'],['client-handover','Client handover confirmed']]};
-const textItem = item => typeof item==='string'?item:(item?.name || item?.label || item?.title || item?.description || JSON.stringify(item));
+const textItem = item =>
+    typeof item === 'string'
+        ? item
+        : item?.name ||
+          item?.label ||
+          item?.title ||
+          item?.description ||
+          '';
 export async function getClientProfile(id,requestedProjectId) {
   const raw=await api(`/clients/${id}`);const c=map(raw);
   const projects=(await api('/projects')).filter(p=>String(p.client_id)===String(id));

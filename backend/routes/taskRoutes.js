@@ -1,13 +1,14 @@
-
 import express from "express";
 import pool from "../db.js";
 import authenticateToken from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
 import {
     assertCorePrerequisites,
-    assertTaskCanBeAdded,
-    syncProjectStage
+    syncProjectStage,
+    getTaskBlockingInfo
 } from "../services/workflowService.js";
+
+import { createAssignedTask, validId, fail } from "../services/taskAssignmentService.js";
 
 const router = express.Router();
 
@@ -20,26 +21,6 @@ const staffOnly = [
     authenticateToken,
     authorizeRoles("Staff")
 ];
-
-const priorities = [
-    "Low",
-    "Medium",
-    "High",
-    "Urgent"
-];
-
-function validId(value) {
-    const id = Number(value);
-    return Number.isInteger(id) &&
-        id > 0 &&
-        id <= 2147483647;
-}
-
-function fail(status, message) {
-    const error = new Error(message);
-    error.httpStatus = status;
-    throw error;
-}
 
 function handleError(res, error) {
     if (error.httpStatus) {
@@ -100,6 +81,12 @@ const taskQuery = `
         p.project_code,
         p.project_name,
         p.client_id,
+        (
+        SELECT MAX(h.change_date)
+        FROM task_status_history h
+        WHERE h.task_id = t.task_id
+        AND h.new_status = 'Completed'
+        ) AS completed_at,
 
         COALESCE(
             (
@@ -143,7 +130,12 @@ router.get("/", ...managerOnly, async (req, res) => {
                      t.task_id DESC
         `);
 
-        return res.status(200).json(result.rows);
+        const tasks = await getTaskBlockingInfo(
+            pool,
+            result.rows
+        );
+
+        return res.status(200).json(tasks);
 
     } catch (error) {
         return handleError(res, error);
@@ -151,186 +143,19 @@ router.get("/", ...managerOnly, async (req, res) => {
 });
 
 router.post("/", ...managerOnly, async (req, res) => {
-
-    const {
-        project_id,
-        task_type_id,
-        staff_id,
-        title,
-        description,
-        deadline,
-        priority = "Medium"
-    } = req.body;
-
-    if (
-        !validId(project_id) ||
-        !validId(task_type_id) ||
-        !validId(staff_id)
-    ) {
-        return res.status(400).json({
-            message: "Select a valid project, task type and staff member."
-        });
-    }
-
-    if (!priorities.includes(priority)) {
-        return res.status(400).json({
-            message: "Invalid priority."
-        });
-    }
-
-    if (!deadline || typeof deadline !== "string") {
-        return res.status(400).json({
-            message: "Task deadline is required."
-        });
-    }
-
-    if (!validId(req.user?.user_id)) {
-        return res.status(401).json({
-            message: "Invalid user session."
-        });
-    }
-
-
-    const taskDeadline =
-        /^\d{4}-\d{2}-\d{2}$/.test(deadline)
-            ? `${deadline}T23:59:59+05:30`
-            : deadline;
-
     try {
-
-        const result = await transaction(async (db) => {
-
-            // Verify project
-
-            const projectResult = await db.query(
-                `SELECT project_id, current_stage
-                 FROM projects
-                 WHERE project_id = $1
-                 FOR UPDATE`,
-                [project_id]
-            );
-
-            if (!projectResult.rows.length) {
-                fail(404, "Project not found.");
-            }
-
-            if (
-                projectResult.rows[0].current_stage
-                    === "Done & Dusted"
-            ) {
-                fail(409, "This project is already completed.");
-            }
-
-            // Verify task type
-
-            const typeResult = await db.query(
-                `SELECT *
-                 FROM task_types
-                 WHERE task_type_id = $1`,
-                [task_type_id]
-            );
-
-            if (!typeResult.rows.length) {
-                fail(404, "Task type not found.");
-            }
-            assertTaskCanBeAdded(
-                projectResult.rows[0].current_stage,
-                typeResult.rows[0].type_name
-            );
-
-
-            const staffResult = await db.query(
-                `SELECT s.staff_id
-                 FROM staff s
-                 JOIN users u ON s.user_id = u.user_id
-                 JOIN roles r ON u.role_id = r.role_id
-                 WHERE s.staff_id = $1
-                   AND s.is_active = TRUE
-                   AND u.is_active = TRUE
-                   AND r.role_name = 'Staff'`,
-                [staff_id]
-            );
-
-            if (!staffResult.rows.length) {
-                fail(404, "Active staff member not found.");
-            }
-
-
-
-            const taskResult = await db.query(
-                `INSERT INTO tasks (
-                    project_id,
-                    task_type_id,
-                    title,
-                    description,
-                    priority,
-                    is_urgent,
-                    status,
-                    deadline
-                 )
-                 VALUES (
-                    $1, $2, $3, $4, $5,
-                    $6, 'Not Started', $7
-                 )
-                 RETURNING *`,
-                [
-                    project_id,
-                    task_type_id,
-                    title?.trim() ||
-                        typeResult.rows[0].type_name,
-                    description || null,
-                    priority,
-                    priority === "Urgent",
-                    taskDeadline
-                ]
-            );
-
-            const task = taskResult.rows[0];
-
-            const assignmentResult = await db.query(
-                `INSERT INTO task_assignments (
-                    task_id,
-                    staff_id,
-                    assignment_status
-                 )
-                 VALUES ($1, $2, 'Assigned')
-                 RETURNING *`,
-                [task.task_id, staff_id]
-            );
-
-
-            await db.query(
-                `INSERT INTO task_status_history (
-                    task_id,
-                    previous_status,
-                    new_status,
-                    changed_by_user_id,
-                    note
-                 )
-                 VALUES ($1, NULL, 'Not Started', $2, $3)`,
-                [
-                    task.task_id,
-                    req.user.user_id,
-                    "Task created and assigned by Manager."
-                ]
-            );
-
-            return {
-                task,
-                assignment: assignmentResult.rows[0]
-            };
-        });
-
+        const data = req.body || {};
+        const result = await transaction(db =>
+            createAssignedTask(db, data.project_id, data, req.user?.user_id)
+        );
         return res.status(201).json({
             message: "Task assigned successfully.",
             ...result
         });
-
     } catch (error) {
         return handleError(res, error);
     }
 });
-
 
 router.get("/my", ...staffOnly, async (req, res) => {
 
@@ -356,7 +181,12 @@ router.get("/my", ...staffOnly, async (req, res) => {
             [req.user.user_id]
         );
 
-        return res.status(200).json(result.rows);
+        const tasks = await getTaskBlockingInfo(
+            pool,
+            result.rows
+        );
+
+        return res.status(200).json(tasks);
 
     } catch (error) {
         return handleError(res, error);

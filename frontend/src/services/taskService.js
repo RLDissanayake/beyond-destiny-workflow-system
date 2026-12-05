@@ -1,26 +1,15 @@
-// TODO WHEN BACKEND IS READY:
-//
-// 1. Set USE_MOCK = false
-// 2. Remove mockTasks / PREREQUISITES imports
-// 3. Remove mockWorkflowStore imports
-// 4. Delete src/data/tasks.js
-// 5. Delete mockWorkflowStore.js
-
-// TODO (when the backend is ready):
-//   1. Set USE_MOCK = false
-//   2. Delete the lines marked MOCK, and src/data/tasks.js
+import { api } from './managerApi.js'
 
 import { mockTasks, PREREQUISITES, MOCK_STAFF } from '../data/tasks' // MOCK: remove later
 
 const USE_MOCK = true // MOCK: remove later
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
 function authHeaders() {
   const token = localStorage.getItem('token')
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-// ---- MOCK START ----
 export function getMockStaffId() {
   return localStorage.getItem('mockStaffId') || 'e1'
 }
@@ -51,69 +40,82 @@ function withAssigneeName(task) {
 // ---- MOCK END ----
 
 export async function getMyTasks() {
-  // ---- MOCK START ----
-  if (USE_MOCK) {
-    const me = getMockStaffId()
-    return mockTasks.filter((t) => t.assigneeId === me).map(withLockState)
-  }
-  // ---- MOCK END ----
+  const data = await api('/tasks/my')
 
-  const res = await fetch(`${BASE_URL}/tasks/my`, { headers: authHeaders() })
-  if (!res.ok) throw new Error('Could not load your tasks.')
-  return res.json() // array of tasks
+  return data.map(mapTask)
 }
-
 
 export async function updateTaskStatus(taskId, status) {
-  // ---- MOCK START ----
-  if (USE_MOCK) {
-    const task = mockTasks.find((t) => t.id === taskId)
-    if (withLockState(task).status === 'blocked') {
-      throw new Error('This task is locked until the previous stage is completed.')
-    }
-    task.status = status
-    if (status === 'completed') task.completedAt = new Date().toISOString().slice(0, 10)
-    return withLockState(task)
-  }
-  // ---- MOCK END ----
+  await api(`/tasks/${taskId}`, 'PATCH', { status })
 
-  const res = await fetch(`${BASE_URL}/tasks/${taskId}/status`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ status }),
-  })
-  const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(data?.message || 'Could not update the task.')
-  return data 
+  const tasks = await getMyTasks()
+
+  const updatedTask = tasks.find(
+    task => task.id === String(taskId)
+  )
+
+  if (!updatedTask) {
+    throw new Error('Updated task could not be loaded.')
+  }
+
+  return updatedTask
 }
 
+function mapTask(task) {
+  const assignedStaff = task.assigned_staff || []
+
+  return {
+    id: String(task.task_id),
+    projectId: String(task.project_id),
+    projectCode: task.project_code || '',
+    projectName: task.project_name || '',
+    clientId: String(task.client_id),
+    taskType: task.task_type || task.title,
+    title: task.title,
+    description: task.description || '',
+    priority: task.priority || 'Medium',
+    status: String(task.status || 'Not Started')
+      .toLowerCase()
+      .replace(/\s+/g, '-'),
+    deadline: task.deadline || '',
+    dueDate: task.deadline || '',
+    completedAt: task.completed_at || '',
+    createdAt: task.created_at || '',
+    assigneeId: String(assignedStaff[0]?.staff_id || ''),
+    assigneeName: assignedStaff
+      .map(staff => staff.staff_name)
+      .filter(Boolean)
+      .join(', '),
+    assignedStaff,
+    isBlocked: Boolean(task.is_blocked),
+    blockedReason: task.blocked_reason || '',
+    clientPhoto: null
+  }
+}
 
 export async function getAllTasks({ assigneeId = '' } = {}) {
-  // ---- MOCK START ----
-  if (USE_MOCK) {
-    return mockTasks
-      .filter((t) => !assigneeId || t.assigneeId === assigneeId)
-      .map(withLockState)
-      .map(withAssigneeName)
-  }
-  // ---- MOCK END ----
+  const data = await api('/tasks')
 
-  const params = new URLSearchParams()
-  if (assigneeId) params.set('assigneeId', assigneeId)
-  const res = await fetch(`${BASE_URL}/tasks?${params}`, { headers: authHeaders() })
-  if (!res.ok) throw new Error('Could not load tasks.')
-  return res.json() // array of tasks, each with assigneeName
+  const tasks = data.map(mapTask)
+
+  return tasks.filter(task =>
+    !assigneeId ||
+    task.assignedStaff.some(
+      staff => String(staff.staff_id) === String(assigneeId)
+    )
+  )
 }
 
-
 export async function getStaffList() {
-  // ---- MOCK START ----
-  if (USE_MOCK) {
-    return MOCK_STAFF.map((s) => ({ ...s }))
-  }
-  // ---- MOCK END ----
+  const data = await api('/staff')
 
-  const res = await fetch(`${BASE_URL}/staff`, { headers: authHeaders() })
-  if (!res.ok) throw new Error('Could not load the staff list.')
-  return res.json() 
+  return data.map(staff => ({
+    id: String(staff.staff_id),
+    userId: String(staff.user_id),
+    name: staff.user_name,
+    staffType: staff.job_role,
+    email: staff.user_email,
+    phone: staff.phone,
+    isActive: staff.is_active
+  }))
 }

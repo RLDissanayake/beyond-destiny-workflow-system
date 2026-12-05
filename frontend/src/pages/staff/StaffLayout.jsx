@@ -1,7 +1,7 @@
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import './staff-tailwind.css';
 import { FiGrid, FiCheckSquare, FiUser, FiLogOut, FiBell, FiChevronRight } from 'react-icons/fi';
-import { logout } from "../../../services/authService";
+import { logout } from "../../services/authService";
 
 const navigation = [
   { heading: 'OVERVIEW', links: [{ name: 'DASHBOARD', to: '/staff', icon: FiGrid, end: true }] },

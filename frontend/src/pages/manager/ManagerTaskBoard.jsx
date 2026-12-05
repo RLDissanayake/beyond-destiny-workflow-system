@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import {
-    MdCalendarMonth, MdLock, MdPlayCircleOutline, MdAutorenew, MdKeyboardArrowDown,
+    MdCalendarMonth,
+    MdLock,
+    MdPlayCircleOutline,
+    MdAutorenew,
+    MdKeyboardArrowDown
 } from 'react-icons/md'
 import { getAllTasks, getStaffList } from '../../services/taskService'
 
-const PREVIEW_COUNT = 4 
+const PREVIEW_COUNT = 4
 
 const PRIORITY_STYLES = {
     Urgent: 'bg-[#D34646]/30 text-[#b3261e]',
@@ -19,15 +23,22 @@ const COLUMNS = [
     { key: 'completed', title: 'Completed', statuses: ['completed'], dot: 'bg-[#76D23D]', chip: 'bg-[#76D23D]/20 text-[#76D23D]' },
 ]
 
-function formatDate(iso) {
-    if (!iso) return 'Not available'
-    return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+function formatDate(value) {
+    if (!value) return 'Not available'
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) {
+        return 'Not available'
+    }
+
+    return date.toLocaleDateString('en-GB', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
+        timeZone: 'Asia/Colombo'
     })
 }
-
 function isOverdue(task) {
     return task.status !== 'completed' && Boolean(task.deadline) && new Date(task.deadline) < new Date()
 }
@@ -76,7 +87,13 @@ function TaskCard({ task, position, total }) {
         <div className="mt-3 flex items-center gap-3">
             <Thumb photo={task.clientPhoto} name={task.projectName} />
             <div>
-                <p className="text-xs font-bold text-[#3d3b66]">{task.projectName}</p>
+                <p className="text-xs font-bold text-[#3d3b66]">
+    {task.projectName}
+</p>
+
+<p className="text-[10px] font-semibold text-[#6b6e86]">
+    {task.projectCode}
+</p>
                  <p className="text-[10px] text-[#6b6e86]">{task.assigneeName || 'Unassigned'}</p>
                 <p className="text-[10px] font-semibold text-[#8a8a99]">
                     Task {position} of {total}
@@ -100,22 +117,29 @@ function TaskCard({ task, position, total }) {
             </div>
         )}
 
-        {task.status === 'blocked' && (
-            <div className="mt-3 flex items-center gap-3 rounded-md bg-[#dcd9d4] px-3 py-2">
-                <MdLock className="shrink-0 text-lg text-[#6b7090]" />
-                <span className="text-xs font-bold text-black">Blocked</span>
-                <span className="h-5 w-px bg-[#7b7d8c]/50" />
-                <span className="text-[10px] font-semibold text-[#7b7d8c]">{task.blockedReason}</span>
-            </div>
-        )}
 
-        {task.status === 'not-started' && (
-            <div className="mt-3 flex h-8 w-fit items-center gap-2 rounded-md bg-[#ddd3e8] px-3 text-xs font-bold text-[#5b3a9d]">
-                <MdPlayCircleOutline className="text-lg" />
-                Pending
-            </div>
-        )}
+       {(task.isBlocked || task.status === 'blocked') && (
+    <div className="mt-3 flex items-center gap-3 rounded-md bg-[#dcd9d4] px-3 py-2">
+        <MdLock className="shrink-0 text-lg text-[#6b7090]" />
 
+        <span className="text-xs font-bold text-black">
+            Blocked
+        </span>
+
+        <span className="h-5 w-px bg-[#7b7d8c]/50" />
+
+        <span className="text-[10px] font-semibold text-[#7b7d8c]">
+            {task.blockedReason || 'Waiting for prerequisite'}
+        </span>
+    </div>
+)}
+
+{task.status === 'not-started' && !task.isBlocked && (
+    <div className="mt-3 flex h-8 w-fit items-center gap-2 rounded-md bg-[#ddd3e8] px-3 text-xs font-bold text-[#5b3a9d]">
+        <MdPlayCircleOutline className="text-lg" />
+        Pending
+    </div>
+)}
         {task.status === 'in-progress' && (
             <div className="mt-3 flex h-8 w-fit items-center gap-2 rounded-md bg-[#3971B2]/20 px-3 text-xs font-bold text-[#3971B2]">
                 <MdAutorenew className="text-lg" />

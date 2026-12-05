@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { getProject, getProjectTasks, getProjectWorkflow, getStaff, getTaskTypes, assignTask, verifyProjectStage, createProject, updateProject, mapProject } from '../../../services/projectService';
 import { useProjectStore } from './projectStore';
@@ -125,7 +125,7 @@ function AssignTaskModal({ project, staff, taskTypes, onClose, onAssign }) {
           </div>
           <div className="mt-12 flex justify-end gap-6">
             <button type="button" disabled={saving} onClick={onClose} className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#DFD9E3] px-4 text-[12px] font-bold text-[#3B3A63]">Cancel</button>
-            <button disabled={saving || !employee || !task} type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">{saving ? 'Assigning...' : 'Assign Task'}</button>
+            <button disabled={saving || !employee || !task} type="submit" className="h-[30px] min-w-[100px] cursor-pointer rounded-[8px] bg-[#3B3A63] px-3 text-[12px] font-bold text-white">{saving ? 'Assigning...' : project.id === 'DRAFT' ? 'Add Task' : 'Assign Task'}</button>
           </div>
         </form>
       </section>
@@ -133,7 +133,7 @@ function AssignTaskModal({ project, staff, taskTypes, onClose, onAssign }) {
   );
 }
 
-function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned, notify }) {
+function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned, notify, isNew, onRemove }) {
   const [open, setOpen] = useState(false);
   const members = [...new Map(tasks.flatMap(task => task.assigned_staff || []).map(member => [member.staff_id, member])).values()];
   return <>
@@ -141,9 +141,9 @@ function TeamPanel({ project, tasks, staff, taskTypes, disabled, onTaskAssigned,
       <div className="space-y-3">{members.map(member => <div key={member.staff_id} className="flex items-center gap-3"><Avatar label={member.staff_name}/><div className="min-w-0 flex-1"><p className="text-[12px] font-semibold">{member.staff_name}</p><p className="text-[10px] text-[#525464]">{member.job_role}</p></div><span className="rounded-sm bg-[#DFD9E3] px-2 py-1 text-[9px]">{member.job_role}</span></div>)}</div>
       {!members.length && <p className="text-[11px]">No staff assigned.</p>}
       {!disabled && (!staff.length || !taskTypes.length) && <p className="mt-2 text-[10px]">Active staff and task types are required.</p>}
-      <div className="mt-3 space-y-2">{tasks.map(task => <div key={task.task_id} className="rounded border border-[#D9D9D9] p-2 text-[11px]"><b>{task.title}</b><p>{task.status} · {task.priority || 'Medium'}</p><p>{(task.assigned_staff || []).map(member => member.staff_name).join(', ')}</p></div>)}</div>
+      <div className="mt-3 space-y-2">{tasks.map(task => <div key={task.task_id} className="rounded border border-[#D9D9D9] p-2 text-[11px]"><b>{task.title}</b><p>{task.status} · {task.priority || 'Medium'}</p><p>{(task.assigned_staff || []).map(member => member.staff_name).join(', ')}</p>{isNew && <><p>Due: {task.deadline}</p>{task.description && <p className="whitespace-pre-wrap">{task.description}</p>}<button type="button" disabled={disabled} onClick={() => onRemove(task.task_id)} className="mt-2 text-red-600 underline disabled:opacity-50">Remove</button></>}</div>)}</div>
     </Panel>
-    {open && <AssignTaskModal project={project} staff={staff} taskTypes={taskTypes} onClose={() => setOpen(false)} onAssign={async assignment => { await onTaskAssigned(assignment); setOpen(false); notify('Task assigned successfully.'); }}/>} 
+    {open && <AssignTaskModal project={project} staff={staff} taskTypes={taskTypes} onClose={() => setOpen(false)} onAssign={async assignment => { await onTaskAssigned(assignment); setOpen(false); notify(isNew ? 'Task added to project draft.' : 'Task assigned successfully.'); }}/>} 
   </>;
 }
 
@@ -279,6 +279,8 @@ export default function ProjectDetails({ review = false }) {
   const [record, setRecord] = useState(null);
   const [workflow, setWorkflow] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [draftTasks, setDraftTasks] = useState([]);
+  const nextDraftId = useRef(0);
   const [staff, setStaff] = useState([]);
   const [taskTypes, setTaskTypes] = useState([]);
   const [loading, setLoading] = useState(!isNew);
@@ -289,6 +291,7 @@ export default function ProjectDetails({ review = false }) {
   useEffect(() => {
     if (!isNew || !client) return;
     setForm({ name: client.name, date: client.functionDate, deadline: '', notes: '' });
+    setDraftTasks([]);
   }, [isNew, client?.id]);
   useEffect(() => {
     if (isNew) return;
@@ -308,7 +311,6 @@ export default function ProjectDetails({ review = false }) {
     return () => { ignore = true; };
   }, [projectId, isNew, revision]);
   useEffect(() => {
-    if (isNew) return;
     let ignore = false;
     Promise.all([getStaff(), getTaskTypes()])
       .then(([members, types]) => { if (!ignore) { setStaff(members); setTaskTypes(types); } })
@@ -328,13 +330,43 @@ export default function ProjectDetails({ review = false }) {
   const completed = project.status === 'Done & Dusted';
   const reload = () => { refresh(); setRevision(n => n + 1); };
 
+  async function addDraftTask(data) {
+    const member = staff.find(item => Number(item.staff_id) === data.staff_id);
+    const type = taskTypes.find(item => Number(item.task_type_id) === data.task_type_id);
+    if (!member || !type) throw new Error('Select a valid staff member and task type.');
+    if (!data.deadline) throw new Error('Task deadline is required.');
+    const draftId = `draft-${++nextDraftId.current}`;
+    setDraftTasks(previous => [...previous, {
+      task_id: draftId,
+      staff_id: data.staff_id,
+      task_type_id: data.task_type_id,
+      title: type.type_name,
+      description: data.description,
+      priority: data.priority,
+      deadline: data.deadline,
+      status: 'Pending save',
+      assigned_staff: [{
+        staff_id: member.staff_id,
+        staff_name: member.user_name,
+        job_role: member.job_role
+      }]
+    }]);
+  }
+
   async function saveNew(e) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
     setError('');
     try {
-      const response = await createProject({ client_id: Number(client.id), project_name: form.name.trim(), event_date: form.date, deadline: form.deadline || null, notes: form.notes.trim() || null });
+      const response = await createProject({
+        client_id: Number(client.id),
+        project_name: form.name.trim(),
+        event_date: form.date,
+        deadline: form.deadline || null,
+        notes: form.notes.trim() || null,
+        assignments: draftTasks.map(({ staff_id, task_type_id, priority, deadline, description }) => ({ staff_id, task_type_id, priority, deadline, description }))
+      });
       refresh();
       navigate(`/manager/projects/${response.project.project_code}`, { replace: true });
     } catch (err) { setError(err.message); }
@@ -376,7 +408,7 @@ export default function ProjectDetails({ review = false }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="Client Information" action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client +</button>}><dl className="grid grid-cols-[110px_1fr] gap-y-3 text-[11px]"><dt>Client ID</dt><dd className="font-semibold">{linkedClient.id}</dd><dt>Couple Name</dt><dd className="font-semibold">{linkedClient.name}</dd><dt>Contact Number</dt><dd>{linkedClient.phone || '—'}</dd><dt>Email</dt><dd className="break-all">{linkedClient.email || '—'}</dd><dt>Address</dt><dd>{linkedClient.address || '—'}</dd></dl></Panel>
       <Panel title={review ? 'Package & Deliverables' : 'Package Details'} action={<button onClick={viewClient} className="rounded-sm border border-[#aaa5b6] px-2 py-1 text-[9px]">View Client ›</button>}><h4 className="text-[12px] font-semibold">{project.package || 'No selected package'}</h4><p className="my-3 text-[11px]">{project.packagePrice == null ? 'Package price not recorded' : `LKR ${Number(project.packagePrice).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`}</p><p className="text-[10px]">Individual package inclusions are not connected here.</p></Panel>
-      <TeamPanel project={project} tasks={isNew ? [] : tasks} staff={staff} taskTypes={taskTypes} disabled={isNew || completed || project.status === 'Ready to Deliver'} notify={notify} onTaskAssigned={async data => { await assignTask(data); reload(); }}/>
+      <TeamPanel key={project.id} project={project} tasks={isNew ? draftTasks : tasks} staff={staff} taskTypes={taskTypes} disabled={saving || completed || project.status === 'Ready to Deliver'} notify={notify} isNew={isNew} onRemove={id => setDraftTasks(previous => previous.filter(task => task.task_id !== id))} onTaskAssigned={async data => { if (isNew) await addDraftTask(data); else { await assignTask(data); reload(); } }}/>
       <WorkflowPanel key={project.id} workflow={isNew ? null : workflow} onVerify={verify} onViewClient={viewClient} disabled={isNew || completed}/>
       <ActionsPanel notify={notify} onInternalNote={() => document.getElementById('project-notes-panel')?.scrollIntoView({ behavior: 'smooth' })}/>
       <div id="project-notes-panel"><NotesPanel key={project.id} project={project} disabled={isNew || completed} onSave={saveNote}/></div>

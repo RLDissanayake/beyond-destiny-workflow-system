@@ -261,26 +261,18 @@ export default function Clients() {
                             </span>
 
                         </div>
+                        <div className="flex flex-col gap-1.5 pl-5 text-sm text-[#39365D]">
+                        <div>
+                                <b>Event Type :</b> {c.eventType || '-'}
+                          </div>
 
-                        <div className="flex flex-col gap-2 border-r border-[#3B3A63]/30 px-4 text-[11px] text-[#3B3A63]">
+                        <div>
+                                <b>Package Category :</b> {c.packageCategory || '-'}
+                         </div>
 
-                            <span>
-                                <b>Photography :</b> {c.photography || '—'}
-                            </span>
-
-                            <span>
-                                <b>Videography :</b> {c.videography || '—'}
-                            </span>
-                            {c.packageName &&
-                                (!c.photography || c.photography === '—') &&
-                                (!c.videography || c.videography === '—') && (
-                                    <span>
-                                        <b>{c.packageCategory || 'Package'} :</b>{' '}
-                                        {c.packageName}
-                                    </span>
-
-                                )}
-
+                         <div>
+                               <b>Package :</b> {c.packageName || '-'}
+                         </div>
                         </div>
 
                         <div className="flex justify-center px-3">

@@ -1,4 +1,3 @@
-
 import express from "express";
 import pool from "../db.js";
 import authenticateToken from "../middleware/authMiddleware.js";
@@ -6,6 +5,8 @@ import authorizeRoles from "../middleware/roleMiddleware.js";
 import {
     getProjectWorkflow
 } from "../services/workflowService.js";
+
+import { createAssignedTask, validId, fail } from "../services/taskAssignmentService.js";
 
 const router = express.Router();
 
@@ -69,11 +70,17 @@ const projectQuery = `
 
 function handleError(res, error, message) {
 
+    if (error.httpStatus) {
+        return res.status(error.httpStatus).json({ message: error.message });
+    }
+
     console.error(error);
 
     if (error.code === "23505") {
         return res.status(409).json({
-            message: "A record with this unique value already exists."
+            message: error.constraint === "projects_unique_client"
+                ? "A project has already been created for this client."
+                : "A record with this unique value already exists."
         });
     }
 
@@ -124,127 +131,93 @@ router.get(
 );
 
 
-router.post(
-    "/",
-    ...managerOnly,
+router.post("/", ...managerOnly, async (req, res) => {
+    const {
+        client_id, project_name, event_date, deadline, notes,
+        assignments = []
+    } = req.body || {};
 
-    async (req, res) => {
-
-        const {
-            client_id,
-            project_name,
-            event_date,
-            deadline,
-            notes
-        } = req.body;
-
-        const clientId = Number(client_id);
-
-        if (
-            !Number.isInteger(clientId) ||
-            clientId <= 0 ||
-            clientId > 2147483647
-        ) {
-            return res.status(400).json({
-                message: "Please select a valid client."
-            });
-        }
-
-        try {
-
-
-
-            const clientResult = await pool.query(
-                `SELECT *
-                 FROM clients
-                 WHERE client_id = $1`,
-                [clientId]
-            );
-
-            if (clientResult.rows.length === 0) {
-
-                return res.status(404).json({
-                    message: "Client not found."
-                });
-            }
-
-            const client = clientResult.rows[0];
-
-            const projectName =
-                project_name?.trim() ||
-                `${client.groom_full_name} & ${client.bride_full_name}`;
-
-            const projectDate =
-                event_date || client.function_date;
-
-            if (!projectDate) {
-
-                return res.status(400).json({
-                    message: "Event date is required."
-                });
-            }
-
-
-            const result = await pool.query(
-                `WITH next_project AS (
-                    SELECT nextval(
-                        'projects_project_id_seq'
-                    )::integer AS id
-                )
-
-                INSERT INTO projects (
-                    project_id,
-                    client_id,
-                    project_code,
-                    project_name,
-                    event_date,
-                    current_stage,
-                    deadline,
-                    notes
-                )
-
-                SELECT
-                    id,
-                    $1,
-                    'P' || LPAD(
-                        id::text,
-                        GREATEST(3, LENGTH(id::text)),
-                        '0'
-                    ),
-                    $2,
-                    $3::date,
-                    'Filtering',
-                    $4::date,
-                    $5
-
-                FROM next_project
-
-                RETURNING *`,
-
-                [
-                    clientId,
-                    projectName,
-                    projectDate,
-                    deadline || null,
-                    notes || null
-                ]
-            );
-
-            return res.status(201).json({
-                message: "Project created successfully.",
-                project: result.rows[0]
-            });
-
-        } catch (error) {
-
-            return handleError(
-                res,
-                error,
-                "Failed to create project."
-            );
-        }
+    if (!validId(client_id)) {
+        return res.status(400).json({ message: "Please select a valid client." });
     }
-);
+    if (!Array.isArray(assignments)) {
+        return res.status(400).json({ message: "Assignments must be an array." });
+    }
+    if (!validId(req.user?.user_id)) {
+        return res.status(401).json({ message: "Invalid user session." });
+    }
+    if (project_name != null && typeof project_name !== "string") {
+        return res.status(400).json({ message: "Invalid project name." });
+    }
+
+    const clientId = Number(client_id);
+    let db;
+
+    try {
+        db = await pool.connect();
+        await db.query("BEGIN");
+
+        const clientResult = await db.query(
+            `SELECT * FROM clients WHERE client_id = $1 FOR UPDATE`,
+            [clientId]
+        );
+        if (!clientResult.rows.length) fail(404, "Client not found.");
+        const client = clientResult.rows[0];
+
+        const existingProject = await db.query(
+            `SELECT project_id, project_code FROM projects WHERE client_id = $1`,
+            [clientId]
+        );
+        if (existingProject.rows.length) {
+            fail(409, "A project has already been created for this client.");
+        }
+
+        const projectName = project_name?.trim() ||
+            [client.groom_full_name, client.bride_full_name].filter(Boolean).join(" & ");
+        const projectDate = event_date || client.function_date;
+        if (!projectDate) fail(400, "Event date is required.");
+
+        const result = await db.query(
+            `WITH next_project AS (
+                SELECT nextval('projects_project_id_seq')::integer AS id
+             )
+             INSERT INTO projects (
+                project_id, client_id, project_code, project_name,
+                event_date, current_stage, deadline, notes
+             )
+             SELECT id, $1, 'P' || LPAD(id::text, GREATEST(3, LENGTH(id::text)), '0'),
+                    $2, $3::date, 'Filtering', $4::date, $5
+             FROM next_project
+             RETURNING *`,
+            [clientId, projectName, projectDate, deadline || null, notes || null]
+        );
+
+        const project = result.rows[0];
+        const savedAssignments = [];
+
+        for (const assignment of assignments) {
+            savedAssignments.push(await createAssignedTask(
+                db, project.project_id, assignment, req.user.user_id
+            ));
+        }
+
+        await db.query("COMMIT");
+        return res.status(201).json({
+            message: "Project created successfully.",
+            project,
+            assignments: savedAssignments
+        });
+    } catch (error) {
+        if (db) {
+            try { await db.query("ROLLBACK"); }
+            catch (rollbackError) { console.error(rollbackError); }
+        }
+        return handleError(res, error, "Failed to create project.");
+    } finally {
+        if (db) db.release();
+    }
+});
+
 
 router.get(
     "/:id",
