@@ -1,129 +1,169 @@
--- Clean up existing tables
-DROP TABLE IF EXISTS task_status_history CASCADE;
-DROP TABLE IF EXISTS task_assignments CASCADE;
-DROP TABLE IF EXISTS tasks CASCADE;
-DROP TABLE IF EXISTS task_types CASCADE;
-DROP TABLE IF EXISTS client_feedback CASCADE;
-DROP TABLE IF EXISTS deliverables CASCADE;
-DROP TABLE IF EXISTS deliverable_types CASCADE;
-DROP TABLE IF EXISTS projects CASCADE;
-DROP TABLE IF EXISTS clients CASCADE;
-DROP TABLE IF EXISTS staff CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
-DROP TABLE IF EXISTS roles CASCADE;
-DROP TYPE IF EXISTS staff_job_enum CASCADE;
+-- Beyond Destiny Neon Database Schema
+-- Generated on 2026-12-05T16:57:23.355Z
 
--- 1. Roles Table
-CREATE TABLE roles (
-    role_id SERIAL PRIMARY KEY,
-    role_name VARCHAR(50) UNIQUE NOT NULL -- 'Owner', 'Manager', 'Administrator', 'Staff'
-);
-
--- 2. Users Table (Authentication)
-CREATE TABLE users (
-    user_id SERIAL PRIMARY KEY,
-    role_id INT NOT NULL REFERENCES roles(role_id) ON DELETE RESTRICT,
-    user_name VARCHAR(100) NOT NULL,
-    user_email VARCHAR(120) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE,
+CREATE TABLE IF NOT EXISTS add_ons (
+    add_on_id SERIAL PRIMARY KEY,
+    category_id INTEGER NOT NULL,
+    name CHARACTER VARYING(150) NOT NULL,
+    pricing_model CHARACTER VARYING(30) NOT NULL,
+    base_price NUMERIC,
+    description TEXT,
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Staff Table
-CREATE TYPE staff_job_enum AS ENUM (
-    'Filter', 
-    'Selector', 
-    'Editor', 
-    'Retoucher', 
-    'Album Designer', 
-    'Full Video Editor', 
-    'Trailer Editor'
+CREATE TABLE IF NOT EXISTS client_add_ons (
+    client_id INTEGER NOT NULL,
+    add_on_id INTEGER NOT NULL,
+    addon_name CHARACTER VARYING(150) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    agreed_price NUMERIC
 );
 
-CREATE TABLE staff (
-    staff_id SERIAL PRIMARY KEY,
-    user_id INT UNIQUE NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    job_role staff_job_enum NOT NULL,
-    phone VARCHAR(25),
-    is_active BOOLEAN DEFAULT TRUE
-);
-
--- 4. Clients Table
-CREATE TABLE clients (
+CREATE TABLE IF NOT EXISTS clients (
     client_id SERIAL PRIMARY KEY,
-    couple_name VARCHAR(150) NOT NULL,
-    phone VARCHAR(30),
-    email VARCHAR(100),
+    bride_full_name CHARACTER VARYING(120) NOT NULL,
+    groom_full_name CHARACTER VARYING(120) NOT NULL,
+    primary_contact CHARACTER VARYING(25) NOT NULL,
+    email CHARACTER VARYING(120),
     address TEXT,
-    event_type VARCHAR(50),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    event_type CHARACTER VARYING(50),
     function_date DATE,
-    session VARCHAR(50),
-    selected_package VARCHAR(100),
-    location VARCHAR(150),
+    session CHARACTER VARYING(50),
+    selected_package CHARACTER VARYING(100),
+    location CHARACTER VARYING(150),
     additional_details TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    package_id INTEGER,
+    package_price NUMERIC
 );
 
--- 5. Projects Table
-CREATE TABLE projects (
+CREATE TABLE IF NOT EXISTS manager_status_settings (
+    status_id SERIAL PRIMARY KEY,
+    name CHARACTER VARYING(100) NOT NULL,
+    color CHARACTER VARYING(7) NOT NULL,
+    description CHARACTER VARYING(100) NOT NULL,
+    default_task_state TEXT,
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS package_categories (
+    category_id SERIAL PRIMARY KEY,
+    name CHARACTER VARYING(150) NOT NULL,
+    type_code CHARACTER VARYING(50),
+    description TEXT,
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS packages (
+    package_id SERIAL PRIMARY KEY,
+    category_id INTEGER NOT NULL,
+    name CHARACTER VARYING(150) NOT NULL,
+    event_type CHARACTER VARYING(100) NOT NULL,
+    base_price NUMERIC NOT NULL,
+    description TEXT,
+    inclusions TEXT,
+    is_recommended BOOLEAN NOT NULL DEFAULT false,
+    display_order INTEGER NOT NULL DEFAULT 1,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    items JSONB NOT NULL DEFAULT '[]'::jsonb,
+    variants JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS project_checklist_items (
+    project_id INTEGER NOT NULL,
+    item_key TEXT NOT NULL,
+    done BOOLEAN NOT NULL DEFAULT false,
+    updated_by_user_id INTEGER,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS project_stage_verifications (
+    verification_id SERIAL PRIMARY KEY,
+    project_id INTEGER NOT NULL,
+    stage_name CHARACTER VARYING(50) NOT NULL,
+    verification_status CHARACTER VARYING(30) NOT NULL,
+    notes TEXT,
+    verified_by_user_id INTEGER,
+    verified_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS projects (
     project_id SERIAL PRIMARY KEY,
-    client_id INT NOT NULL REFERENCES clients(client_id) ON DELETE RESTRICT,
-    project_code VARCHAR(30) UNIQUE NOT NULL, -- e.g. 'PROJECT #18'
-    project_name VARCHAR(150) NOT NULL,
+    client_id INTEGER NOT NULL,
+    project_code CHARACTER VARYING(30) NOT NULL,
+    project_name CHARACTER VARYING(150) NOT NULL,
     event_date DATE NOT NULL,
-    current_stage VARCHAR(50) DEFAULT 'Filtering',
+    current_stage CHARACTER VARYING(50) DEFAULT 'Filtering'::character varying,
     deadline DATE,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 6. Task Types Table
-CREATE TABLE task_types (
-    task_type_id SERIAL PRIMARY KEY,
-    type_name VARCHAR(100) NOT NULL
+CREATE TABLE IF NOT EXISTS roles (
+    role_id SERIAL PRIMARY KEY,
+    role_name CHARACTER VARYING(50) NOT NULL
 );
 
--- 7. Tasks Table
-CREATE TABLE tasks (
-    task_id SERIAL PRIMARY KEY,
-    project_id INT NOT NULL REFERENCES projects(project_id) ON DELETE CASCADE,
-    task_type_id INT REFERENCES task_types(task_type_id) ON DELETE SET NULL,
-    title VARCHAR(150) NOT NULL,
-    description TEXT,
-    is_urgent BOOLEAN DEFAULT FALSE,
-    status VARCHAR(50) DEFAULT 'Not Started',
-    deadline TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS staff (
+    staff_id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    job_role USER-DEFINED NOT NULL,
+    phone CHARACTER VARYING(25),
+    is_active BOOLEAN DEFAULT true
 );
 
--- 8. Task Assignments Table
-CREATE TABLE task_assignments (
+CREATE TABLE IF NOT EXISTS task_assignments (
     assignment_id SERIAL PRIMARY KEY,
-    task_id INT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
-    staff_id INT NOT NULL REFERENCES staff(staff_id) ON DELETE CASCADE,
+    task_id INTEGER NOT NULL,
+    staff_id INTEGER NOT NULL,
     start_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     end_date TIMESTAMP WITH TIME ZONE,
-    assignment_status VARCHAR(50) DEFAULT 'Assigned',
+    assignment_status CHARACTER VARYING(50) DEFAULT 'Assigned'::character varying,
     reassigned_reason TEXT
 );
 
--- 9. Task Status History Table
-CREATE TABLE task_status_history (
+CREATE TABLE IF NOT EXISTS task_status_history (
     history_id SERIAL PRIMARY KEY,
-    task_id INT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
-    previous_status VARCHAR(50),
-    new_status VARCHAR(50) NOT NULL,
-    changed_by_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
+    task_id INTEGER NOT NULL,
+    previous_status CHARACTER VARYING(50),
+    new_status CHARACTER VARYING(50) NOT NULL,
+    changed_by_user_id INTEGER,
     change_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     note TEXT
 );
 
--- Insert Default System Roles
-INSERT INTO roles (role_name) VALUES 
-('Owner'), ('Manager'), ('Administrator'), ('Staff');
+CREATE TABLE IF NOT EXISTS task_types (
+    task_type_id SERIAL PRIMARY KEY,
+    type_name CHARACTER VARYING(100) NOT NULL
+);
 
--- Insert Default Task Types
-INSERT INTO task_types (type_name) VALUES 
-('Photo Filtering'), ('Photo Selection'), ('Editing'), 
-('Retouching'), ('Album Designing'), ('Full Video Editing'), ('Trailer Editing');
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id SERIAL PRIMARY KEY,
+    project_id INTEGER NOT NULL,
+    task_type_id INTEGER,
+    title CHARACTER VARYING(150) NOT NULL,
+    description TEXT,
+    is_urgent BOOLEAN DEFAULT false,
+    status CHARACTER VARYING(50) DEFAULT 'Not Started'::character varying,
+    deadline TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    priority USER-DEFINED NOT NULL DEFAULT 'Medium'::task_priority_enum
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id SERIAL PRIMARY KEY,
+    role_id INTEGER NOT NULL,
+    user_name CHARACTER VARYING(100) NOT NULL,
+    user_email CHARACTER VARYING(120) NOT NULL,
+    password_hash CHARACTER VARYING(255) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    is_active BOOLEAN DEFAULT true
+);
+
