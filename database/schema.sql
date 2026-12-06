@@ -1,5 +1,5 @@
 -- Beyond Destiny Neon Database Schema
--- Generated on 2026-12-05T16:57:23.355Z
+-- Generated on 2026-12-06T01:33:56.023Z
 
 CREATE TABLE IF NOT EXISTS add_ons (
     add_on_id SERIAL PRIMARY KEY,
@@ -106,15 +106,24 @@ CREATE TABLE IF NOT EXISTS projects (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role_id INTEGER NOT NULL,
+    module_key CHARACTER VARYING(50) NOT NULL,
+    can_view BOOLEAN NOT NULL DEFAULT false,
+    can_edit BOOLEAN NOT NULL DEFAULT false
+);
+
 CREATE TABLE IF NOT EXISTS roles (
     role_id SERIAL PRIMARY KEY,
-    role_name CHARACTER VARYING(50) NOT NULL
+    role_name CHARACTER VARYING(50) NOT NULL,
+    summary TEXT DEFAULT ''::text,
+    description TEXT DEFAULT ''::text
 );
 
 CREATE TABLE IF NOT EXISTS staff (
     staff_id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
-    job_role USER-DEFINED NOT NULL,
+    job_role staff_job_enum NOT NULL,
     phone CHARACTER VARYING(25),
     is_active BOOLEAN DEFAULT true
 );
@@ -141,7 +150,9 @@ CREATE TABLE IF NOT EXISTS task_status_history (
 
 CREATE TABLE IF NOT EXISTS task_types (
     task_type_id SERIAL PRIMARY KEY,
-    type_name CHARACTER VARYING(100) NOT NULL
+    type_name CHARACTER VARYING(100) NOT NULL,
+    description TEXT DEFAULT ''::text,
+    is_active BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -154,7 +165,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     status CHARACTER VARYING(50) DEFAULT 'Not Started'::character varying,
     deadline TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    priority USER-DEFINED NOT NULL DEFAULT 'Medium'::task_priority_enum
+    priority task_priority_enum NOT NULL DEFAULT 'Medium'::task_priority_enum
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -164,6 +175,7 @@ CREATE TABLE IF NOT EXISTS users (
     user_email CHARACTER VARYING(120) NOT NULL,
     password_hash CHARACTER VARYING(255) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    is_active BOOLEAN DEFAULT true
+    is_active BOOLEAN DEFAULT true,
+    phone CHARACTER VARYING(25)
 );
 
