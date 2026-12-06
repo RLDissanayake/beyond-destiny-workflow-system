@@ -7,10 +7,10 @@ import {
   FiLogOut, FiClock, FiUserCheck, FiAlertCircle,
 } from "react-icons/fi";
 
-// Tailwind v4 entry point scoped to the Manager Dashboard; Project pages remain unchanged.
+
 import "./manager-tailwind.css";
 
-// These files already worked in your previous Manager Dashboard.
+
 import project1 from "../project/assets/P001.jpeg";
 import project2 from "../project/assets/P002.jpeg";
 import project3 from "../project/assets/P003.jpeg";
@@ -23,9 +23,7 @@ const projects = [
   { id: "P004", name: "Nethsarani & Lahiru Wedding", time: "8.00 AM - 5.00 PM", place: "Cinnamon Red Colombo", image: project4 },
 ];
 
-// Illustrations in Figma are not included in the project's current assets.
-// To use exact Figma illustrations later, add the files under frontend/public/manager/:
-//   sahan.png, marshi.png, mevan.png. The initial letters remain as fallbacks.
+
 const team = [
   { id: 1, name: "Sahan Fernando", role: "Lead Photographer", project: "Inami & Dimuth Wedding", action: "Started", status: "Online", avatar: "/manager/sahan.png", initials: "SF" },
   { id: 2, name: "Marshi Perera", role: "Editor", project: "Sanushki & Ridma Wedding", action: "Started", status: "Online", avatar: "/manager/marshi.png", initials: "MP" },
